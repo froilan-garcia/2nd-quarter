@@ -1,0 +1,69 @@
+AI USAGE STATEMENT - Assignment 1: Customer Cancellation Prediction in E-commerce
+Group members: [names]
+
+1. AI tools used
+   - Claude (Anthropic)
+
+2. Uses
+
+   1st use - Approaching the problem
+   Part of the assignment: General / before starting (understanding the assignment)
+   Purpose: Approaching the problem and familiarising ourselves with some of the
+   parts of the assignment, such as the .joblib extension...
+
+3. Representative examples (2-4 required)
+   For each example: the exact prompt, a summary of the output, and how we
+   critically evaluated, adapted or corrected it.
+
+   Example 1
+   Prompt: "..."
+   Output summary: ...
+   Our evaluation / changes: ...
+
+
+------------------------------------------------------------------------------
+DRAFT NOTES (to turn into the final statement, delete this block before handing in)
+------------------------------------------------------------------------------
+
+Other uses to add to section 2:
+   - Course notes: Claude summarised the teacher's slides into Markdown notes
+     (notes/*.md). We checked them against the original slides.
+   - EDA (Section 1): Claude proposed code cells; we pasted, ran and reviewed them.
+   - Sections 2 and 3: Claude helped draft the Markdown justifications
+     (test size from CI width, inner CV, preprocessing per model).
+   - Understanding concepts: one-hot encoding and dimensionality, imputation,
+     which models accept NaN.
+
+Candidate examples for section 3 (critical evaluation):
+   1. Competition set: Claude's first code loaded and checked the competition
+      dataset during the EDA. We rejected this: it should not be touched until
+      the final predictions (Section 5).
+   2. ID detection: Claude's criterion "n_unique == number of rows" would also flag
+      any continuous variable. We pointed it out and it was improved (unique +
+      no missing + non-float or name contains "id").
+   3. One-hot explanation: we asked whether the explanation was actually in the
+      course notes. Claude separated what came from the slides and what it had
+      added itself. We also asked why not use orthogonal vectors / one column
+      with a vector, which led to understanding that dimensionality is the same.
+   4. Report style: we asked for shorter Markdown in the simplified EDA (but full
+      code), and more developed Markdown in Section 2, where decisions must be
+      justified. We also reorganised the EDA structure ourselves (size, types,
+      data quality, problem type + dummy) when the analysis became disorganised.
+   5. Statistical claims: Claude described 0.600 vs 0.637 (KNN with/without City)
+      and 0.781 vs 0.799 (tree depth 3 vs default) as clear differences. We
+      objected that they could be noise (5 overlapping CV folds), so the
+      conclusions must be worded as indications, not proven differences.
+   6. Over-engineering: Claude proposed a large all-purpose evaluation function
+      for HPO. We rejected it as disproportionate and kept the code simple
+      (sklearn search objects used directly, minimal logging).
+   7. Sources: we asked whether Random Search was in the course slides. Claude
+      separated what the slides say (grid = exhaustive and expensive; random =
+      fixed budget; distributions preferred) from its own argument ("more
+      distinct values per hyperparameter"), which comes from Bergstra & Bengio
+      (2012). We decided to cite it explicitly.
+
+References to cite in the report (claims that are NOT from the course slides):
+   - Bergstra, J., & Bengio, Y. (2012). Random search for hyper-parameter
+     optimization. Journal of Machine Learning Research, 13, 281-305.
+     -> used for: "with the same budget, random search tries more distinct
+        values of each hyperparameter than grid search" (Section 3.4).
