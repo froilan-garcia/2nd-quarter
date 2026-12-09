@@ -1,0 +1,700 @@
+---
+title: "Assignment1"
+author: "Miguel García, Diego Froilán"
+date: "2026-11-29"
+output: html_document
+---
+
+# [1.00 points] Part 1. Data exploration and preparation
+
+## 1.1 (0.5 points) Load the MNIST dataset (MNIST.RData) and describe its main characteristics. Then, split the data into training, validation, and test sets. Choose appropriate proportions and justify your choice.
+
+```{r}
+load("MNIST.RData")
+
+# first, we check if there are NA values
+sum(is.na(x_MNIST))
+sum(is.na(y_MNIST))
+
+# dimensions and values of x_MNIST and y_MNIST in the dataset
+dim(x_MNIST)
+min(x_MNIST); max(x_MNIST)
+length(y_MNIST)
+min(y_MNIST); max(y_MNIST)
+```
+According to this dataset, $\mathbf{X} \in \mathbb{R}^{n \times p}$ (`x_MNIST`) is a data matrix containing 60,000 observations ($n$) and 784 variables ($p$). Since we defined a random vector as $$\underline{X} = \begin{pmatrix} X_1 \\ X_2 \\ ... \\ X_p \end{pmatrix} \in \mathbb{R}^p;$$ in our dataset, for $i=1,...,n$, $\underline{X}_i$ is a random vector associated to the i-th observation ($\in \mathbb{R}^{784}$) and $\underline{x}_i = (x_{i1}, \ x_{i2}, \ ..., \ x_{ip})^T$ is its realization once it was observed. As for `y_MNIST`, it is the response vector, where $y_i \in \{0, 1, \dots, 9\}$ (there are 10 classes). 
+
+Some significant observations about this dataset are that the length of `y_MNIST` is 60,000, which is the same as the number of rows ($n$) in $\mathbf{X}$, and the number of variables ($p$) verifies $28 \times 28 = 784$. Also, `x_MNIST` and `y_MNIST` contain 0 NA entries, so we do not require to treat the dataset. Moreover, $x_{ij}$ takes values between 0 and 255 while $y_i$ takes integer values between 0 and 9.
+
+Now, we split the dataset into training, validation and test sets using a **70%  15%  15%** partition:
+```{r}
+set.seed(123)
+n = nrow(x_MNIST)
+idx = sample(1:n)
+
+# 70% training 15% validation 15% test
+n_train = round(0.7*n)
+n_val = round(0.15*n)
+n_test = n - n_train - n_val
+train_idx = idx[1:n_train]
+val_idx = idx[(n_train + 1):(n_train + n_val)]
+test_idx = idx[(n_train + n_val + 1):n]
+
+x_train = x_MNIST[train_idx, ]; y_train = y_MNIST[train_idx]
+x_val = x_MNIST[val_idx, ]; y_val = y_MNIST[val_idx]
+x_test = x_MNIST[test_idx, ]; y_test = y_MNIST[test_idx]
+
+c(train = length(y_train), val = length(y_val), test = length(y_test))
+```
+This **70%  15%  15%** split results in $n_\text{train} = 42,000$ training observations, $n_\text{val} = 9,000$ validation observations, and $n_\text{test} = 9,000$ test observations. We chose these proportions because using $70\%$ of the data to training provides an observation-to-feature ratio of $n_\text{train}} / p \approx 53.6$ and this large training sample ensures low-variance estimation of multivariate parameters while reducing the risk of overfitting. Also, dedicating $15\%$ to each validation and test partitions provides $9,000$ observations per set ($\approx 900$ samples per digit class), which provides low-variance estimates of the out-of-sample error when selecting models and tuning hyperparameters during validation and when evaluating the final testing performance.
+
+## 1.2 (0.25 points) Display representative images from the dataset by reshaping their vector representations into their original 28 × 28 pixel structure. Briefly explain the relationship between the vector and image representations. Comment on the within-class variability and any similarities between different digit classes.
+
+Each observation $i$ is stored as a row $\underline{x}_i^T = (x_{i1}, \ x_{i2}, \ ..., \ x_{ip})$ of the data matrix $\mathbf{X} \in \mathbb{R}^{n \times p}$, where $p=784$. However, each digit is a $28\times28$ pizel intensity matrix $\mathbf{M}_i \in \mathbb{R}^{28\times28}$ formed by stacking its 28 rows one after another.
+
+```{r}
+# filter observations by class (k in {0,...9}) using train set only
+set.seed(123)
+m = 5 # number of representative images per class
+classes = seq(0,9)
+par(mfrow = c(length(classes), m), mar = c(0.3, 0.3, 1.2, 0.3)) # 10 x m grid
+
+for (k in classes) {
+  # indices in training set where label = k
+  class_idx = which(y_train == k)
+  # m row indices from class k
+  sample_idx = sample(class_idx, size = m)
+  
+  for (idx in sample_idx) {
+    # first, we extract one observation vector x_i from the training matrix and reshape it into a 28x28 matrix
+    img_mat = matrix(x_train[idx,], nrow = 28, ncol = 28, byrow = TRUE)
+    # now, we need to rescale pixel intesities from [0,255] to [0,1] (dividing by 255)
+    img_scaled = img_mat / 255
+    # reshape and plot one image clearly
+    plot.new()
+    rasterImage(as.raster(img_scaled), 0, 0, 1, 1)
+  }
+}
+par(mfrow = c(1, 1))
+```
+In the code, we created a $10 \times 5$ grid to display 5 representative training images per digit class ($k \in \{0, \dots, 9\}$). Reshaping each training row back into a $28 \times 28$ grid and plotting it confirms that the class labels in `y_train` align with their visual digits; and more importantly, this shows the relationship between the vector representations and the graphical representations of the data. 
+
+Each observation $i$ is a two-dimensional grayscale pixel matrix $\mathbf{M}_i \in \mathbb{R}^{28 \times 28}$ with entries in $[0, 255]$, which is flattened row-by-row into a $p$-dimensional realization $\underline{x}_i = (x_{i1}, x_{i2}, \dots, x_{i,784})^T \in \mathbb{R}^{784}$ and stored transposed as the $i$-th row $\underline{x}_i^T$ of the data matrix $\mathbf{X} \in \mathbb{R}^{n \times 784}$, while reshaping $\underline{x}_i$ back into a $28 \times 28$ matrix inverts this mapping.
+
+Across the columns of the same digit row, we can see that the numbers have different writing styles for each column; for example, number 2 is written in the same way for columns 1, 4, 5 and they are different to columns 2, 3 at the same time. As for number 7, most writing styles do not use a horizontal crossbar, but in column 2 it writes it with the horizontal crossbar. If we focus now on digit class 1, we can also see that there is a different inclination angle to represent the number in each column, with the first one showing an exaggerated right-inclination and a vertical number in the last one. Moreover, we can see different thicknesses for each number in the same digit row, where columns 1 and 3 tend to be the thickest ones.
+
+These stylistic, geometric and thickness variations imply that observations within the same class do not collapse onto a single template.
+
+Now we will focus on the similarities between different digit classes. In particular, the pairs 1 and 7 (shared vertical/sloped line), 0 and 6 (shared rounded lower loop), 5 and 8 (shared curved upper and lower segments), and 4 and 9 (shared upper loop and right vertical stem) are very similar and share common strokes. Since their ink occupies overlapping central pixels, realizations of different classes can have small Euclidean distances, which makes linear separation difficult and suggests that these pairs can be confused during classification.
+
+
+## 1.3 (0.25 points) Examine the distribution of the observations across the different classes. Are the classes approximately balanced? Use appropriate numerical summaries or visualizations to support your answer.
+
+```{r}
+# training class frequencies
+counts_train = table(y_train)
+# empirical class priors
+props_train = prop.table(counts_train)
+
+# table
+results = data.frame(
+  Class = 0:9,
+  Count = as.numeric(counts_train),
+  Proportion = as.numeric(props_train),
+  Percentage = round(100*as.numeric(props_train), 2)
+)
+results
+
+# range of class counts and imbalance ratio
+cat("Range : ", range(counts_train), "\n")
+cat("Imbalance ratio : ", round(max(counts_train)/min(counts_train), 2))
+
+# barplot 
+barplot(100*props_train,
+        ylim = c(0,14),
+        xlab = "Digit class (k)",
+        ylab = "Percentage of observations (%)",
+        main = "Distribution of Digit Classes in the Training Set"
+)
+abline(h = 10, col = "red", lty = 2, lwd = 2)
+legend("topleft", col = "red", 
+       lty = 2, lwd = 2, bty = "n",
+       legend = "Theoretical uniform prior (10%)")
+box()
+```
+As we can see in the barplot, every digit class $k \in \{ 0, ..., 9 \}$ represents approximately between 9% and 11% of the training observations, so the classes are approximately balanced, which is very close to the theoretical uniform prior distribution $\pi_k = 1/K = 0.10$ (where $K = 10$ is the total number of classes).
+
+Looking to the table, the most frequent digit in the training set is 1 (11.20%), the least frequent digit is 5 (8.99%) and the imbalance ratio is approximately 1.25. This tells us that there is no class that can be considered underrepresented.
+
+---
+
+# [1.50 points] Part 2. Noise generation using the multivariate normal distribution
+
+Let $x_i \in \mathbb{R}^{784}$ denote the vector representation of image $i$. Generate a noisy version according to $$x_i^* = x_i + \varepsilon_i, \qquad \varepsilon_i \sim \mathcal{N}_{784}(\mathbf{0}, \sigma^2 \mathbf{I}_{784}). $$
+
+You should consider three noise levels, including a low, a medium, and a high level. Clearly state the values of $\sigma$ and justify your choices.
+
+
+```{r}
+noise_levels = c("low", "medium", "high")
+sigma_values = c(25, 75, 150)
+signal_sd = sd(x_train); signal_sd
+```
+
+$x_i$ is the signal and $\varepsilon_i$ is the noise. We chose those sigmas because they are: small compared to 255 and `signal_sd` (it covers a fraction of approximately 10% of the range), almost equal to `signal_sd` (a fraction of approximately 30% of the range) and considerably higher than `signal_sd` (it covers a fraction of approximately 60% of the range and $\pm 2\sigma = \pm 300$ exceeds the pixel intensities range).
+
+
+## 2.1 (0.50 points) Explain the distribution of the noise vector and the role of the covariance matrix $\Sigma$. In particular, explain what the assumption $\mathbf{\Sigma} = \sigma^2 \mathbf{I}_{784}$ implies about the noise affecting different pixels.
+
+If $\underline{\varepsilon}_i = (\varepsilon_{i1}, \varepsilon_{i2}, ..., \varepsilon_{i784})^\top$ is a 784-dimensional random noise vector that follows a multivariate normal distribution $\mathcal{N}_{784} (\underline{\mu}, \Sigma)$ with mean vector $\underline{\mu}=\underline{0}$ ($\in \mathbb{R}^{784}$) and covariance matrix $\Sigma=\sigma^2I_{784}$ ($\in \mathbb{R}^{784\times 784}$)., then every pixel perturbation follows a univariate normal distribution: $$ \varepsilon_{ij} \sim \mathcal{N} (0, \sigma^2), \qquad (j = 1, ..., 784). $$
+
+Therefore, approximately 95.4% of perturbations fall within $[-2\sigma, +2\sigma]$. Also, $|\mathbf{\Sigma}| = (\sigma^2)^{784}=\sigma^{1568}$ and that $\mathbf{\Sigma}^{-1} = \frac{1}{\sigma^2} \mathbf{I}_{784}$.
+
+The probability density function is $$ f(\underline{\varepsilon}) = \frac{1}{(2\pi)^{p/2} |\mathbf{\Sigma}|^{1/2}} \exp{ \left( - \frac{1}{2} (\underline{\varepsilon} - \underline{\mu})^\top \mathbf{\Sigma}^{-1} (\underline{\varepsilon} - \underline{\mu}) \right)} =  \frac{1}{(2\pi\sigma^2)^{392}} \exp{ \left( - \frac{\| \underline{\varepsilon} \|^2}{2\sigma^2} \right)}. $$
+
+As for the covariance matrix $\mathbf{\Sigma}$, its diagonal entries determine the variance of the noise  at each pixel ($\sigma_{jj}=\text{Var}(\varepsilon_{ij})$) and its off-diagonal entries show the linear dependence between noise at different pixels $j$ and $k$ ($\sigma_{jk} = \text{Cov}(\varepsilon_{ij}, \varepsilon_{ik})$, with $j\neq k$). Geometrically, $\mathbf{\Sigma}$ determines the orientation and axis lengths of the constant density ellipsoids $\underline{\varepsilon}^\top \mathbf{\Sigma}^{-1} \underline{\varepsilon} = c$.
+
+$\mathbf{\Sigma} = \sigma^2 \mathbf{I}_{784}$ implies that every diagonal entry is $\sigma_{jj} = \sigma^2$, so every pixel $j$ experiences the same noise intensity $\varepsilon_{ij} \sim \mathcal{N}(0, \sigma^2)$. For the off-diagonal entries, they are all zero ($\sigma_{jk} = \text{Cov}(\varepsilon_{ij}, \varepsilon_{jk}) = 0$, for all $j\neq k$), which means that two components $\varepsilon_{ij}$ and $\varepsilon_{ik}$ are independent ($\varepsilon_{ij} \perp \varepsilon_{ik}$). One last implication regarding the assumption made for $\mathbf{\Sigma} = \sigma^2 \mathbf{I}_{784}$ is that all its eigenvalues are the same: $\lambda_i = \sigma^2$ for all $i = 1, ..., 784$, so the variance along the directions defined by the eigenvectors is exactly the same and there are no preferred principal directions.
+
+
+## 2.2 (0.75 points) Generate noisy versions of the images for three values of $\sigma$. Use independent noise realizations across observations and data splits. Explain how pixel values are handled if adding noise produces values outside the valid image range. State how you ensure reproducibility.
+
+```{r}
+library(MASS)
+
+add_noise = function(X, sigma) {
+  # multivariate normal distribution
+  p = ncol(X)
+  n = nrow(X)
+  mu = rep(0, p)
+  Sigma = sigma^2 * diag(p)
+  epsilon = mvrnorm(n, mu, Sigma)
+  # noisy version of the images
+  x_noisy = X + epsilon
+  # limit pixel intensities to [0, 255]
+  x_noisy = pmin(pmax(x_noisy, 0), 255)
+  return(x_noisy)
+}
+
+set.seed(123)
+x_train_noisy = lapply(sigma_values, function(s) add_noise(x_train, s))
+names(x_train_noisy) <- noise_levels
+x_val_noisy = lapply(sigma_values, function(s) add_noise(x_val, s))
+names(x_val_noisy) <- noise_levels
+x_test_noisy = lapply(sigma_values, function(s) add_noise(x_test, s))
+names(x_test_noisy) <- noise_levels
+```
+
+We used the seed `123` immediately before generating the noisy datasets to ensure reproducibility. Placing it outside the `add_noise()` function ensures that rerunning the notebook produces identical results.
+
+In order to explain how pixel values are handled if adding noise produces values outside the valid image range, we need to remember that pixel intensities take values between 0 and 255, but a gaussian random variable $\varepsilon_{ij} \sim \mathcal{N}(0, \sigma^2)$ can take values in the domain $(-\infty, +\infty)$. This means that pixels with $x_{ij}=0$ that receive a negative noise become negative (and out of the range), and pixels with $x_{ij} = 255$ that receive a positive noise become even greater (and out of the range). To ensure that every noisy observation remains in the range $[0, 255]$ we limited each value individually: 
+$$ x_{ij}^* = \min \left( \max (x_{ij}+\varepsilon_{ij}, \ 0), \ 255 \right) $$
+for $i = 1, ..., n$ and $j = 1, ..., 784$.
+
+> (for the report) For a data matrix $\mathbf{X} \in \mathbb{R}^{n \times 784}$ containing $n$ images and $p = 784$ pixels, we want to construct a noise matrix $\mathbf{E} \in \mathbb{R}^{n \times 784}$ whose $i$-th row $\underline{\varepsilon}_i^\top$ is an independent realization of $\mathcal{N}_{784}(\underline{0}, \sigma^2 \mathbf{I}_{784})$: $$\mathbf{X}_\text{raw}}^* = \mathbf{X} + \mathbf{E}, \qquad \text{where } \underline{\varepsilon}_i \sim \mathcal{N}_{784}(\underline{0}, \sigma^2 \mathbf{I}_{784}), \quad i = 1, \dots, n.$$
+
+
+## 2.3 (0.25 points) Display clean and noisy examples for each noise level. Discuss the visual effect of increasing $\sigma$.
+
+```{r}
+# Helper function to render a single 28x28 image vector in [0, 255]
+aux <- function(pixel_vec, col_title = NULL, row_label = NULL) {
+  img_mat  = matrix(as.numeric(pixel_vec), nrow = 28, ncol = 28, byrow = TRUE)
+  plot.new()
+  rasterImage(as.raster(img_mat, max = 255), 0, 0, 1, 1, interpolate = FALSE)
+  rect(0, 0, 1, 1, border = "grey", lwd = 0.8)
+  
+  if (!is.null(col_title)) {
+    mtext(col_title, side = 3, line = 0.35, cex = 0.85, font = 2)
+  }
+  if (!is.null(row_label)) {
+    mtext(row_label, side = 2, line = 0.5, cex = 0.85, font = 2)
+  }
+}
+
+# 5 diverse digits from train set (including distinct and confusable pairs)
+digits <- c(1, 4, 7, 8, 9)
+set.seed(123)
+sample_idx = sapply(digits, function(d) sample(which(y_train == d), size = 1))
+
+# Column titles corresponding to clean and the three noise levels
+titles <- c("Clean", "Low", "Medium", "High")
+
+# 5x4 Side-by-Side Comparison Grid
+par(mfrow = c(length(digits), 4), mar = c(0.25, 0.25, 1.35, 0.25))
+
+for (r in seq_along(sample_idx)) {
+  idx = sample_idx[r]
+  
+  # Column 1: Clean observation
+  aux(pixel_vec = x_train[idx, ],
+    col_title = if (r == 1) titles[1] else NULL,
+    row_label = digits[r])
+  # Columns 2-4: Noisy observations
+  for (lvl in seq_along(sigma_values)) {
+    aux(pixel_vec = x_train_noisy[[lvl]][idx, ],
+      col_title = if (r == 1) titles[lvl + 1] else NULL,
+      row_label = NULL)
+  }
+}
+par(mfrow = c(1, 1))
+
+# Pixel Intensity Histograms Showing Dispersion and Clamping
+# Evaluate on a reproducible subset of 2,000 training images for fast rendering
+set.seed(123)
+hist_subset = sample(seq_len(nrow(x_train)), size = 2000)
+
+intensity_list <- list(
+  as.numeric(x_train[hist_subset, ]),
+  as.numeric(x_train_noisy[[1]][hist_subset, ]),
+  as.numeric(x_train_noisy[[2]][hist_subset, ]),
+  as.numeric(x_train_noisy[[3]][hist_subset, ])
+)
+
+par(mfrow = c(1, 4), mar = c(4.0, 3.8, 2.5, 0.8))
+
+for (k in 1:4) {
+  hist(
+    intensity_list[[k]],
+    breaks = seq(0, 255, length.out = 26),
+    prob   = TRUE,
+    ylim   = c(0, 0.045),
+    col    = "steelblue",
+    border = "white",
+    main   = titles[k],
+    xlab   = "Pixel intensity",
+    ylab   = if (k == 1) "Density" else ""
+  )
+  box()
+}
+par(mfrow = c(1, 1))
+
+```
+
+**Discussion of the Visual Effect of Increasing $\sigma$**
+
+When we observe the figure taht plots the same observations $\underline{x}_i$ for digits 1, 4, 7, 8, and 9 across $\sigma \in \{0, 25, 75, 150\}$, we can see that in the clean images (the ones with $\sigma=0$), the digits are well-defined and that their intensity ($x_{ij} \gg 0$) is well-contrasted against a uniform black background ($x_{ij} = 0$). As $\sigma$ increases, the noise we were requested to add begins to brighten the background pixels and to blur the digit numbers, and this makes it difficult to distinguish between the lines and the background.
+
+For the low noise level, we can see how there is a light granulation across the black background, which is most visible in the edges of the strokes of the digits; however, every digit is clearly identifiable. For the medium noise level, we chose a $\sigma$ comparable to the standard deviation of the clean pixels, so we start to have a greater granulation of the black background and the digit 7 begins to reduce contrast with the background (this was the digit with the thinner strokes); however, the digits are still recognizable. Finally, for the high noise level, the noise dominates the original pixel intensities and makes the high-intensity noisy pixels cover the whole grid; despite we can still recognize the digits (we already know what to search from previous noise levels), an observer that watches only this five grids may not recognize the digits that were visually similar (like the 1 and the 7 or the 4 and the 9).
+
+If we now focus on the second figures, where we plotted the distribution of pixel intensities across each noise levels, we can see how the clean images present a bimodal distribution concentrated at $0$ (black background) and at $\approx 255$ (the brighter zones modelling the digit). As $\sigma$ increases, the distribution spreads across the interior of the pixel intensities range while boundary clamping due to $x_{ij}^* = \min(\max(x_{ij} + \varepsilon_{ij}, 0), 255)$ keeps a large probability mass at 0 across all regimes and causes a pronounced accumulation at 255 in the high noise regime.
+
+The assumption that $\mathbf{\Sigma} = \sigma^2 \mathbf{I}_{784}$ implies that the corruption appears as independent and pixel-by-pixel granular noise rather than smooth blurs.
+
+---
+
+# [2.50 points] Part 3. PCA for dimensionality reduction and denoising
+
+Apply PCA to the training images and investigate whether PCA can recover useful structure
+from noisy observations. For a centred observation $x^∗$, PCA reconstruction using the first $q$
+principal components is $$\hat{x}^*_{(q)} = \mathbf{\mu} + \mathbf{P}_q \mathbf{P}_q^\top (\mathbf{x}^*-\mathbf{\mu})$$,
+where $\mathbf{\mu}$ is the training mean and $\mathbf{P}_q$ contains the first $q$ eigenvectors.
+
+## 3.1 (0.75 points) Fit PCA to the training data. Plot the cumulative proportion of variance explained and determine how many components are needed to explain 80%, 90%, and 95% of the variance.
+
+<!-- We define $\mathbf{\mu} = \frac{1}{n_\text{train}} \sum_{i=1}^{n_\text{train}} \underline{}_i$ as the training mean vector and $\tilde{\mathbf{X}}_\text{train} = \mathbf{X}_\text{train} - \mathbb{I} \mathbf{\mu}^\top $ as the centered training matrix. Then, the sample covariance matrix is $$ S = \frac{1}{n_\text{train} - 1} \tilde{\mathbf{X}}_\text{train}^\top \tilde{\mathbf{X}}_\text{train} . $$ -->
+
+Proportion of variance explained by the $k$-th principal component: $$ \text{PVE} = \frac{\lambda_k}{\sum_{j=1}^p \lambda_j}. $$
+
+Cumulative proportion of variance explained by the first $q$ principal components: $$ \text{CPVE}(q) = \frac{\sum_{k=1}^q \lambda_k}{\sum_{j=1}^p \lambda_j}. $$
+
+
+```{r}
+pca_train = prcomp(x_train, center = TRUE, scale. = FALSE)
+# eigenvalues
+eigenvalues = pca_train$sdev^2
+# proportion of explained variance
+pve = eigenvalues/sum(eigenvalues)
+# cumulative proportion of explained variance
+cpve = cumsum(pve)
+
+# components needed to explain 80%, 90%, and 95% of the variance
+percentages = c(0.8, 0.9 , 0.95)
+q_needed = vapply(percentages, function(tau) which(cpve>=tau)[1], numeric(1))
+c("80%" = q_needed[1], "90%" = q_needed[2], "95%" = q_needed[3])
+```
+```{r}
+cols = c("blue", "darkgreen", "red")
+plot(seq_along(cpve), cpve,
+     type = "l", lwd = 2, col = "black",
+     ylim = c(0,1),
+     xlab = "Number of principal components (q)",
+     ylab = "CPVE",
+     main = "Cumulative Proportion of Variance Explained (CPVE) for the training set")
+for (i in seq_along(percentages)) {
+  abline(h = percentages[i], col = cols[i], lty = 2)
+  abline(v = q_needed[i], col = cols[i], lty = 3)
+  points(q_needed[i], cpve[q_needed[i]], pch = 19, col = cols[i])
+}
+legend("bottomright", col = cols, lty = 2, pch = 19, bty = "n", legend = paste0(percentages*100, "% (q=", q_needed, ")"))
+grid()
+```
+
+PCA was fitted only on the training data (to prevent data leakage) with `center = TRUE` and `scale. = FALSE`, matching the reconstruction formula $\hat{\mathbf{x}}^*_{(q)} = \boldsymbol{\mu} + \mathbf{P}_q \mathbf{P}_q^\top (\mathbf{x}^* - \boldsymbol{\mu})$.
+
+To explain 80%, 90% and 95% of the variance, we need 44, 87 and 154 components respectively. We can see that 95% of the variance is captured by just 154 of the 784 dimensions because digit strokes are spatially correlated while border pixels have near-zero variance.
+
+## 3.2 (0.75 points) For each noise level, reconstruct images using different values of q. Include values motivated by the explained-variance analysis and compare the resulting images visually with the clean images.
+
+To reconstruct images using different values of $q$, we will use the validation set; if we were to use the test set, we would be introducing a selection bias. Also, we can apply the PCA parameters from before ($\mathbf{\mu}$ and $\mathbf{P}_q$) to the validation sets for each noise level without refitting PCA and have zero data leakage (we never used this set to estimate the PCA parameters).
+
+To include values motivated by the explained-variance analysis we used the thresholds for 80%, 90% and 95% of cumulative proportion of variance explained to build a 5-point grid and added a small $q$ (10, very low variance) and a large $q$ (400, high noise).
+
+To reconstruct images using different values of $q$ we need to center $\mathbf{x}^*$ using the training mean first: $$\tilde{\mathbf{x}}^* = \mathbf{x}^* - \mathbf{\mu}, $$ then project it onto the $q$-dimensional principal subspace $$ \mathbf{z}^*_q = \mathbf{P}^\top_q (\mathbf{x}^* - \mathbf{\mu}) $$ and restore the training mean: $$ \hat{\mathbf{x}}^*_{(q)} = \mathbf{\mu} + \mathbf{P}_q \mathbf{z}_q^* $$
+
+```{r}
+# reconstruction function
+# x_hat = mu + P_q %*% t(P_q) %*% (x* - mu)
+reconstruct_pca = function(X_noisy, pca_model, q) {
+  mu = pca_model$center
+  loadings_q = pca_model$rotation[, seq_len(q), drop = FALSE]
+  #center noisy observations wuth the training mean
+  X_centered = sweep(X_noisy, 2, mu, "-")
+  #project onto first q eigenvectors (scores)
+  scores_q = X_centered %*% loadings_q
+  #retrurn to the original scale
+  X_hat = sweep(scores_q %*% t(loadings_q), 2, mu, "+")
+  #clip to valid pixel range [0,255]
+  pmin(pmax(X_hat, 0), 255)
+}
+
+sample_idx = sapply(c(1,4,7,9), function(d) which (y_val==d)[1])
+q_grid = c(10, q_needed, 400)
+
+# validation sets for each noise levels
+for (level in names(x_val_noisy)) {
+  X_val_noisy = x_val_noisy[[level]]
+  
+  #precompute reconstructions for each q on the 4 sample digits
+  rec_list = lapply(q_grid, function(q) {
+    reconstruct_pca(X_val_noisy[sample_idx, , drop = FALSE], pca_train, q)
+  })
+  col_titles = paste(q_grid, "PCs")
+  
+  #4x7 grid (Clean + Noisy + 5 values of q)
+  par(mfrow = c(length(sample_idx), length(q_grid) + 2), mar = c(0.3, 0.3, 2.6, 0.3), oma = c(0, 0, 2.4, 0))
+  
+  for (r in seq_along(sample_idx)) {
+    idx = sample_idx[r]
+    #clean image
+    plot.new()
+    rasterImage(as.raster(matrix(as.numeric(x_val[idx, ]) / 255, 28, 28, byrow = TRUE)), 0, 0, 1, 1)
+    if (r == 1) title("Clean")
+    #noisy image
+    plot.new()
+    rasterImage(as.raster(matrix(as.numeric(X_val_noisy[idx, ]) / 255, 28, 28, byrow = TRUE)), 0, 0, 1, 1)
+    if (r == 1) title("Noisy")
+    #reconstructed images across q_grid
+    for (c_idx in seq_along(q_grid)) {
+      img_rec = matrix(as.numeric(rec_list[[c_idx]][r, ]) / 255, 28, 28, byrow = TRUE)
+      plot.new()
+      rasterImage(as.raster(img_rec), 0, 0, 1, 1)
+      if (r == 1) title(col_titles[c_idx])
+    }
+    mtext(paste("PCA Reconstruction (", level, "noise)"), outer = TRUE, line = 0.5, font = 2)
+  }
+}
+par(mfrow = c(1, 1))
+```
+
+For $q=10$, the background noise disappears completely, but the digits look blurry and are more like generic symbols than handwriting. For $q = 44, 87, 154$, the contours of the digits, the loops and the stroke thickness are recovered with great clarity, while the surrounding background remains considerably cleaner than the noisy image. For $q=400$, the reconstruction visibly restores the dotted texture of the background, since the residual principal components represent high-frequency variations that capture the random noise of the pixels rather than the numerical structure.
+
+If we now focus on the comparison across noise levels, we can see that, under low noise, $q = 87$ and $q = 154$ produce clear digits that are nearly indistinguishable from the originals. However, under medium and high noise, the higher values of $q$ allow significantly more background noise to pass through into the reconstruction, while lower values of $q$ filter out intense background noise, although extreme noise may leave small residual spots around the edges of the strokes.
+
+## 3.3 (0.75 points) Quantify reconstruction quality using the mean squared error (MSE) between the clean and reconstructed images. Compare the MSE of the noisy images with that of the PCA reconstructions. Present the results for all noise levels and selected values of $q$.
+
+After fitting a model, we can evaluate its reconstruction quality across the validation set. We define the mean squared error (MSE) between the clean images ($\mathbf{X}_\text{val}$) and the PCA reconstructed images ($\hat{\mathbf{X}}_\text{val, (q)}^*$) as $$ \text{MSE}_\text{rec} = \frac{1}{n_\text{val} \cdot 784} \Vert \mathbf{X}_\text{val} - \hat{\mathbf{X}}^*_\text{val,(q)} \Vert_F^2 = \frac{1}{n_\text{val} \cdot 784} \sum_{i=1}^{n_\text{val}} \sum_{j=1}^{784} \left( x_{ij} - \hat{x}^*_{ij,(q)} \right)^2 . $$
+
+To evaluate if PCA denoises the images, we compute also the MSE between the clean images ($\mathbf{X}_\text{val}$) and the noisy images ($\mathbf{X}_\text{val}^*$), which is defined as $$\text{MSE}_\text{noisy} = \frac{1}{n_\text{val} \cdot 784} \sum_{i=1}^{n_\text{val}} \sum_{j=1}^{784} \left (x_{ij} - x^*_{ij} \right)^2. $$
+
+```{r}
+#MSE between clean and reconstructed images
+mse = function(X_clean, X_approx) {
+  squa_diff = (as.matrix(X_clean)-as.matrix(X_approx))^2
+  return(mean(squa_diff))
+}
+
+#MSE between clean and noisy images
+df = data.frame()
+for (level in names(x_val_noisy)) {
+  mse_noisy = mse(x_val, x_val_noisy[[level]])
+  for (q in q_grid) {
+    X_rec = reconstruct_pca(x_val_noisy[[level]], pca_train, q)
+    mse_rec = mse(x_val, X_rec)
+    df = rbind(df, data.frame(noise = level, q = q, MSE_noisy = round(mse_noisy, 2), MSE_rec = round(mse_rec, 2), Reduction_pct = round(100*(mse_noisy-mse_rec)/mse_noisy, 2)))
+  }
+}
+print(df)
+```
+
+```{r}
+par(mfrow = c(1,3))
+for (level in names(x_val_noisy)) {
+  sub = df[df$noise == level, ]
+  best_idx = which.min(sub$MSE_rec)
+  plot(sub$q, sub$MSE_rec, 
+       type = "b", pch = 19, 
+       ylim = range(c(sub$MSE_rec, sub$MSE_noisy)),
+       xlab = "q", ylab = "MSE_rec",
+       main = paste0(level, " noise"))
+  points(sub$q[best_idx], sub$MSE_rec[best_idx],
+         pch = 19, col = "green")
+  abline(h=sub$MSE_noisy[1], col = "red", lty = 2)
+  legend("topright", legend = c("MSE_noisy", "MSE_rec", "Optimal q"),
+         col = c("red", "black", "green"), lty = c(2, 1, NA), pch = c(NA, 19, 19), bty = "n")
+}
+par(mfrow = c(1,1))
+```
+
+The optimal $q$ and the percentage reduction for low, medium and high noise are $q=400$ and 35.95%, $q=87$ and 64.02% and $q=44$ and 75.19% respectively. We can observe how higher noise shifts the optimal $q$ toward smaller values, and this happens because rejecting the noise compensates the loss of detail (random noise spreads evenly across all dimensions, while true signal concentrates in just a few top components). As for low noise, it it shifts the optimal $q$ toward larger values, since it preserves fine stroke details.
+
+$q = 10$ shows a strong bias in the signal due to oversmoothing: with little noise, its performance is much worse than that of the noisy input (MSE$_{rec} = 2214.17$ and MSE$_{noisy} = 339.56$), but with a lot of noise it still achieves a large reduction in MSE (MSE$_{rec} = 3009.40$ and MSE$_{noisy} = 9517.47$), since the elimination of almost every dimensions of noise (except 10 of them) compensates for the blurring.
+
+At $q = 400$, the behavior differs between low and high noise levels. With low noise, retaining $400$ components still recovers stroke details that are slightly finer than the noise variance it allows (reaching the grid minimum with a reduction of 35.95%). However, at medium and high noise levels, retaining $400$ components allows a substantial amount of noise variance to pass through the final eigenvectors, causing the $\text{MSE}_\text{rec}}$ to rebound significantly when compared to its optimal settings ($q = 87$ and $q = 44$) and reducing the gain in noise reduction.
+
+## 3.4 (0.25 points) Discuss the effect of the number of principal components. Is using more components always better for denoising? Explain your findings.
+
+Using more principal components is not always better for denoising. Denoising projects noisy observations onto the top $q$ principal components learned from the clean training data and reconstructs it back into the original space. 
+
+If the number of principal components $q$ is too small, we will be discarding real signal along with the noise, introducing high bias (oversmoothing and loss of detail). We saw that $q = 10$ blurred fine digit details and, under low noise, produced a higher MSE than the noisy input.
+
+If $q$ is too large, we will be keeping components that contain mostly noise. This happens because isotropic noise spreads small variance across all components while true signal concentrates large variance in the top $q$. When we keep all components, we are reconstructing the original noisy data and this results in zero denoising. Under medium and high noise, increasing $q$ to 400 caused the background grain to reappear and led to a significant increase in $\text{MSE}_\text{rec}$ compared to the optimal settings.
+
+For those reasons, the optimal $q$ depends on the noise variance, since as the noise increases, the background noise increases and the value of $q$ that minimizes the MSE decreases Therefore, we have to choose $q$ large enough to capture dominant signal variance without crossing into noise-dominated components; and if the noise is strongly correlated or has high variance, using more components is insufficient to separate noise from signal because the noise is inside the top components.
+
+---
+
+# [2.00 points] Part 4. Classification of handwritten digits 
+
+Use the digit labels to train and assess two classification methods studied in the course. 
+
+## 4.1 (0.50 points) Select two classification methods. Briefly describe the methods and explain the main modelling choices, including relevant hyperparameters. 
+
+The two classification methods we will use are k-Nearest Neighbors (kNN) and Decision Trees (DT).
+
+The **k-Nearest Neighbors (kNN)** is a non-parametric method that classifies a new observation $\underline{x}$ using its proximity to the labeled observations in the training set. During training, we do not estimate any parametric model or decision boundary; instead, we store all training observations and compute distances at prediction time. Since the dataset contains numerical variables, we measure the proximity with the Euclidean distance: $$ d(\underline{x}, \underline{x}_i) = \sqrt{\sum_{j=1}^p (x_j - x_{ij})^2} \ . $$ So the $k$ observations with the smallest distances to the new observation $\underline{x}$ are its $k$-nearest neighbors.
+
+The predicted class for a new observation $\underline{x}$ is determined by majority class among those $k$ nearest neighbors:
+$$\hat{y} = \arg\max_c \sum_{i \in N_k(\underline{x})} \mathbb{I}(y_i = c).$$
+
+The main modelling choices and relevant hyperparameters are:  
+
+* Number of neighbors ($k$): $k$ is the primary hyperparameter and controls the flexibility of the model. Small values of $k$ produce a highly flexible model with low bias and high variance (sensitive to local pixel noise), while larger values of $k$ produce smoother predictions with lower variance but higher bias. We tune $k$ over a grid of odd integers on the validation set and select the value minimizing validation misclassification error.
+
+* Although kNN is sensitive to variable scales, all $784$ predictors in MNIST are already measured on the exact same $[0, 255]$ grayscale intensity scale, and the border pixels have zero variance.
+
+* kNN does not make distributional assumptions, captures nonlinear class boundaries naturally and avoids estimating high-dimensional covariance matrices in $p = 784$. However, it is computationally expensive at prediction time, sensitive to $k$ and noise, and its performance deteriorates in high dimensions.
+
+The **Decision Trees (DT)** is a non-parametric method that partitions recursively the $p$-dimensional feature space into smaller regions using a sequence of simple decision rules, so that predictions are constant within each region. The partition can be represented as a tree where we have nodes and branches. There are three types of nodes: root node (the whole dataset), leaf nodes (the final regions) and intermediate nodes.
+
+Starting from the root node, each internal node splits observations along a single predictor $X_j$ using a threshold rule of the form $$X_j \le \text{threshold} \qquad \& \qquad X_j > \text{threshold},$$ until a stopping criterion is met at the terminal (leaf) nodes. At each step, the candidate split is chosen to minimize the total node impurity of the resulting left and right child regions. By default, `rpart` measures node impurity via the Gini index: $$G_m = \sum_{c=0}^{9} \hat{p}_{mc}(1 - \hat{p}_{mc}). $$ Once partitioned, a new observation falling in region $R_m$ is classified as the most frequent training class in that leaf: $\hat{y}(\underline{x}) = \arg\max_{c} \hat{p}_{mc}$.
+
+The main modelling choices and the hyperparameters are:
+
+* Tree complexity hyperparameters (`minsplit`, `maxdepth`, `cp`): an unconstrained tree can grow until every leaf is pure, memorizing noisy pixels and overfitting the training set. In `rpart.control()`, the complexity is controlled by:
+  1. `minsplit`: minimum number of observations required in a node to attempt a split
+  2. `maxdepth`: maximum depth of any node from the root
+  3. `cp` (complexity parameter): minimum relative decrease in impurity required for a split to be retained.
+
+  Smaller `minsplit`, larger `maxdepth`, and smaller `cp` produce deeper, more flexible trees (low bias, high variance), while larger `minsplit`, smaller `maxdepth`, and larger `cp` yield simpler trees (higher bias, lower variance).
+  
+* Hyperparameter selection: candidate combinations of `minsplit`, `maxdepth`, and `cp` are fitted on the training set and evaluated on the validation set, selecting the configuration that minimizes validation classification error without touching the test set.
+
+* Decision trees are fast to evaluate, interpretable, and capture nonlinearities and pixel interactions naturally. However, single trees suffer from high variance and partitions aligned along a single axis in individual pixels are much less accurate for handwritten digits and are highly sensitive to noise in a single pixel.
+
+
+## 4.2 (1.00 point) Train and evaluate the classifiers under the following conditions: clean images, noisy images, PCA-reconstructed images. Use at least the low and high noise settings. Clearly describe how the training, validation and test data are processed in each experiment.
+
+Across all experiments, we use the same train/validation/test partition. We don't need to standardize because all of the pixel intensities belong to the same interval $[0, 255]$ and the clean border pixels have zero variance.
+
+* Clean image: both classifiers are trained on the raw clean training matrix ($\mathbf{X}_{\text{train}}$), hyperparameters are selected by minimizing misclassification error on the clean validation set ($\mathbf{X}_{\text{val}}$), and final performance is evaluated once on the clean test set ($\mathbf{X}_{\text{test}}$).
+
+* Noisy images: for each noise level, independent Gaussian noise realizations clipped to $[0, 255]$ are added separately to each split ($\mathbf{X}^*_{\text{train}}$, $\mathbf{X}^*_{\text{val}}$, $\mathbf{X}^*_{\text{test}}$). Models are trained on noisy training images, tuned on noisy validation images, and evaluated on noisy test images.
+
+* PCA-reconstructed images: For each noise level, the noisy training, validation, and test splits are centered using the clean training mean $\boldsymbol{\mu}$, projected onto the first $q^*(\sigma)$ eigenvectors $\mathbf{P}_{q^*(\sigma)}$ fitted exclusively on $\mathbf{X}_{\text{train}}$, reconstructed back to pixel space, and clipped to $[0, 255]$. Classifiers are then trained on $\hat{\mathbf{X}}^*_{\text{train},(q^*)}$, tuned on $\hat{\mathbf{X}}^*_{\text{val},(q^*)}$, and evaluated once on $\hat{\mathbf{X}}^*_{\text{test},(q^*)}$.
+
+```{r}
+library(class) # KNN
+library(rpart) # Decision trees
+library(rpart.plot)
+
+# The response variables must be a factor.
+y_train = as.factor(y_train)
+y_val = as.factor(y_val)
+y_test = as.factor(y_test)
+
+# optimal k for low, medium and high noise levels
+q_opt = c("low"=400, "medium"=87, "high"=44)
+
+# train, validation, and test datasets for all experimental conditions
+experiments = list(clean = list(train = x_train, val = x_val, test = x_test))
+
+for (level in noise_levels) {
+  experiments[[paste0("noisy_", level)]]  = list(
+    train = x_train_noisy[[level]], 
+    val = x_val_noisy[[level]], 
+    test = x_test_noisy[[level]]
+  )
+  experiments[[paste0("pca_", level)]] = list(
+    train = reconstruct_pca(x_train_noisy[[level]], pca_train, q_opt[level]), 
+    val = reconstruct_pca(x_val_noisy[[level]], pca_train, q_opt[level]), 
+    test = reconstruct_pca(x_test_noisy[[level]], pca_train, q_opt[level])
+  )
+}
+```
+
+```{r}
+# hyperparameter grids
+set.seed(123)
+k_grid = c(1, 3, 5, 7, 9)
+dt_grid = expand.grid(minsplit = c(10, 30), maxdepth = c(15, 25), cp = c(0.001, 0.005))
+
+summary_df = data.frame()
+test_outputs = list()
+
+# train, tune on validation and evaluate once on test across all experiments
+for (exp in names(experiments)) {
+  X_tr = experiments[[exp]]$train
+  X_va = experiments[[exp]]$val
+  X_te = experiments[[exp]]$test
+  
+  # kNN
+  set.seed(123)
+  knn_val_err = numeric(length(k_grid))
+  for (j in seq_along(k_grid)) {
+    val_pred = knn(train = X_tr, test = X_va, cl = y_train, k = k_grid[j])
+    # Mean CV error for each K value.
+    knn_val_err[j] = mean(val_pred != y_val)
+  }
+  # K with the lowest mean cross-validation error.
+  best_k = k_grid[which.min(knn_val_err)]
+  
+  set.seed(123)
+  knn_test_pred = knn(train = X_tr, test = X_te, cl = y_train, k = best_k)
+  knn_test_acc = mean(knn_test_pred == y_test)
+  
+  test_outputs[[paste0(exp, "_kNN")]] = list(
+    pred = knn_test_pred,
+    conf_mat = table(Actual = y_test, Predicted = knn_test_pred)
+  )
+  
+  summary_df = rbind(summary_df, data.frame(
+    Experiment = exp,
+    Classifier = "kNN",
+    Best_Params = paste0("k = ", best_k),
+    Val_Acc = round(1 - min(knn_val_err), 4),
+    Test_Acc = round(knn_test_acc, 4),
+    Test_Error = round(1 - knn_test_acc, 4)
+  ))
+  
+  # Decision Tree
+  train_df = data.frame(y = y_train, as.data.frame(X_tr))
+  val_df = data.frame(y = y_val,   as.data.frame(X_va))
+  test_df = data.frame(y = y_test,  as.data.frame(X_te))
+  
+  dt_val_err = numeric(nrow(dt_grid))
+  for (r in seq_len(nrow(dt_grid))) {
+    tree_fit = rpart(
+      y ~ .,
+      data = train_df,
+      method = "class",
+      control = rpart.control(
+        minsplit = dt_grid$minsplit[r], 
+        maxdepth = dt_grid$maxdepth[r], 
+        cp = dt_grid$cp[r], 
+        xval = 0
+      )
+    )
+    val_pred = predict(tree_fit, newdata = val_df, type = "class")
+    dt_val_err[r] = mean(val_pred != y_val)
+  }
+  best_r = which.min(dt_val_err)
+  
+  tree_best = rpart(
+    y ~ .,
+    data = train_df,
+    method = "class",
+    control = rpart.control(
+      minsplit = dt_grid$minsplit[best_r],
+      maxdepth = dt_grid$maxdepth[best_r],
+      cp = dt_grid$cp[best_r],
+      xval = 0
+    )
+  )
+  dt_test_pred = predict(tree_best, newdata = test_df, type = "class")
+  dt_test_acc  = mean(dt_test_pred == y_test)
+  
+  test_outputs[[paste0(exp, "_DT")]] = list(
+    pred = dt_test_pred,
+    conf_mat = table(Actual = y_test, Predicted = dt_test_pred)
+  )
+  
+  summary_df = rbind(summary_df, data.frame(
+    Experiment = exp,
+    Classifier = "Decision Tree",
+    Best_Params = paste0("minsplit=", dt_grid$minsplit[best_r], ", maxdepth=", dt_grid$maxdepth[best_r], ", cp=", dt_grid$cp[best_r]),
+    Val_Acc = round(1 - min(dt_val_err), 4),
+    Test_Acc = round(dt_test_acc, 4),
+    Test_Error = round(1 - dt_test_acc, 4)
+  ))
+}
+
+print(summary_df, row.names = FALSE)
+```
+
+
+## 4.3 (0.50 points) Report the test confusion matrix and the test accuracy. Additionally, compute and report at least one other performance metric.
+
+For each experiment and classifier, we compute the test accuracy and test misclassification error: $$ \text{Accuracy}_\text{test} = \frac{1}{n_\text{test}} \sum_{i=1}^{n_\text{test}} \mathbb{I}(y_i = \hat{y}_i) = \frac{\sum_{c=0}^{9} n_{cc}}{n_\text{test}}, $$ $$ \text{Error}_\text{test} = 1 - \text{Accuracy}_\text{test} = \frac{\sum_{k \neq \ell} n_{k\ell}}{n_\text{test}}.$$
+
+Because overall accuracy aggregates all 10 classes into a single global ratio and can mask class-specific errors (such as a classifier collapsing ambiguous noisy digits into a few dominant predictions), we also report Macro-Precision, Macro-Recall and Macro-F1. For each digit class $c \in \{0, \dots, 9\}$: $$\text{Precision}_c = \frac{n_{cc}}{\sum_{k=0}^{9} n_{kc}},$$ $$\text{Recall}_c = \frac{n_{cc}}{\sum_{\ell=0}^{9} n_{c\ell}},$$ $$\text{F1}_c = \frac{2 \cdot \text{Precision}_c \cdot \text{Recall}_c}{\text{Precision}_c + \text{Recall}_c},$$
+
+and the macro-averaged metrics average equally across all $10$ digit classes:
+
+$$\text{Macro-Precision} = \frac{1}{10}\sum_{c=0}^{9} \text{Precision}_c,$$ $$\text{Macro-Recall} = \frac{1}{10}\sum_{c=0}^{9} \text{Recall}_c, \qquad \text{Macro-F1} = \frac{1}{10}\sum_{c=0}^{9} \text{F1}_c.$$
+
+```{r}
+# function to calculate accuracy, error, macro-precision, macro-recall, and macro-f1 from a confusion matrix
+compute_metrics = function(cm) {
+  acc = sum(diag(cm)) / sum(cm)
+  err = 1 - acc
+  prec = ifelse(colSums(cm)==0, 0, diag(cm) / colSums(cm))
+  rec = ifelse(rowSums(cm)==0, 0, diag(cm) / rowSums(cm))
+  f1 = ifelse(prec+rec==0, 0, 2*prec*rec/(prec+rec))
+  
+  data.frame(
+    Test_Acc = round(acc, 4),
+    Test_Error = round(err, 4),
+    Macro_Precision = round(mean(prec), 4),
+    Macro_Recall = round(mean(rec), 4),
+    Macro_F1 = round(mean(f1), 4)
+  )
+}
+
+# summary table of all test metrics across experiments and classifiers
+metrics_df = data.frame()
+
+for (key in names(test_outputs)) {
+  parts = strsplit(key, "_(?=[^_]+$)", perl = TRUE)[[1]]
+  m_row = eval_metrics(test_outputs[[key]]$conf_mat)
+  metrics_df = rbind(metrics_df, cbind(
+    Experiment = parts[1],
+    Classifier = parts[2],
+    m_row
+  ))
+}
+print(metrics_df, row.names = FALSE)
+```
+
+```{r}
+# test confusion matrices for all experiment and classifier
+for (key in names(test_outputs)) {
+  cat("\nTest Confusion Matrix:", key, "\n")
+  print(test_outputs[[key]]$conf_mat)
+}
+```
+
+**(check -> just gemini)**
+
+* **Overall performance (`Test_Acc` vs. `Macro_F1`):** Because MNIST classes are balanced, $\text{Accuracy}_{\text{test}}$ and $\text{Macro-Recall}$ are nearly identical, while $\text{Macro-F1}$ penalizes uneven precision–recall trade-offs across digits. Across all conditions, **kNN** consistently outperforms **Decision Trees** in both $\text{Accuracy}_{\text{test}}$ and $\text{Macro-F1}$.
+* **Confusion matrix structure:** Diagonal entries $n_{cc}$ dominate under clean and low-noise conditions, whereas off-diagonal errors $n_{k\ell}$ ($k \neq \ell$) concentrate among visually similar digit pairs (such as $4 \leftrightarrow 9$, $3 \leftrightarrow 5 \leftrightarrow 8$, and $7 \leftrightarrow 2$) identified in Section 1.2. Under high noise, Decision Trees exhibit much heavier off-diagonal dispersion and lower $\text{Macro-F1}$ than kNN because single-pixel threshold splits are easily corrupted by pixel-wise Gaussian noise.
