@@ -11,6 +11,8 @@ Es siguiendo de forma algo subjetiva (ya que no se especifican umbrales) esta ta
 
  |
 
-Te recomendaría que train+validation no suponga más de un 40% de la muestra; si no lo has hecho así desde el inicio (es decir, si tu train es grandecito (> 60% de la muestra)), que uses pocos hiperparámetros para hacer el tuneo (con un par de valores o tras bastaría).
+Te recomendaría que train+validation no suponga más de un 40% de la muestra; si no lo has hecho así desde el inicio (es decir, si tu train es grandecito (> 60% de la muestra)), que uses pocos hiperparámetros para hacer el tuneo (con un par de valores o tres bastaría).
+
+(luego en clase a dicho que para la clasificación un 10% de train, otro 10 de validación y el 80% restante de test; y usar dos o tres hiperparámetros)
 
 Ya me dices si te surgen más dudas :-)
