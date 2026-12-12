@@ -1,0 +1,54 @@
+# ---------------------------------------------------------------
+# R / RStudio
+# ---------------------------------------------------------------
+.Rhistory
+.RData
+.Rapp.history
+.Rproj.user/
+*.Rproj
+.Ruserdata
+
+# Salidas de knit (se regeneran al knitear el .Rmd)
+*_cache/
+*_files/
+*.knit.md
+*.utf8.md
+/**/rsconnect/
+
+# ---------------------------------------------------------------
+# Python / Jupyter
+# ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+.ruff_cache/
+.pytest_cache/
+
+# ---------------------------------------------------------------
+# Sistema operativo y editores
+# ---------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+*.tmp
+*.swp
+.vscode/
+.idea/
+
+# ---------------------------------------------------------------
+# Secretos
+# ---------------------------------------------------------------
+.env
+.Renviron
+
+# ---------------------------------------------------------------
+# Opcional: datos y resultados pesados
+# Descomenta si no hace falta compartirlos con el equipo
+# (ahora mismo MNIST.RData, los .pkl y el .rds están en el repo).
+# ---------------------------------------------------------------
+# *.RData
+# *.rds
+# *.pkl
