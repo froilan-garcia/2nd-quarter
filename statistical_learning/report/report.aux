@@ -1,0 +1,74 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Introduction}{1}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}Data and experimental design}{1}{section.2}\protected@file@percent }
+\newlabel{sec:data}{{2}{1}{Data and experimental design}{section.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}The MNIST data}{1}{subsection.2.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Five random training images per class.}}{2}{figure.caption.1}\protected@file@percent }
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{fig:digits}{{1}{2}{Five random training images per class}{figure.caption.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}Data split and leakage protocol}{2}{subsection.2.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces What is estimated on which set. Nothing is estimated on the test set.}}{2}{table.caption.2}\protected@file@percent }
+\newlabel{tab:protocol}{{1}{2}{What is estimated on which set. Nothing is estimated on the test set}{table.caption.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {3}Noise model}{2}{section.3}\protected@file@percent }
+\newlabel{sec:noise}{{3}{2}{Noise model}{section.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Isotropic Gaussian noise}{2}{subsection.3.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Clipping: the noise that is actually added}{3}{subsection.3.2}\protected@file@percent }
+\newlabel{sec:clipping}{{3.2}{3}{Clipping: the noise that is actually added}{subsection.3.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Theoretical (censored normal) vs.\ empirical effect of clipping. MSE on the validation set; mean and proportion of zeros on the training set.}}{3}{table.caption.3}\protected@file@percent }
+\newlabel{tab:clipping}{{2}{3}{Theoretical (censored normal) vs.\ empirical effect of clipping. MSE on the validation set; mean and proportion of zeros on the training set}{table.caption.3}{}}
+\@writefile{toc}{\contentsline {paragraph}{Interpretation.}{3}{section*.4}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Effect of increasing $\sigma $. Top: clean and noisy images. Bottom: pixel intensity distributions (training set).}}{4}{figure.caption.5}\protected@file@percent }
+\newlabel{fig:noise}{{2}{4}{Effect of increasing $\sigma $. Top: clean and noisy images. Bottom: pixel intensity distributions (training set)}{figure.caption.5}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {4}PCA for dimensionality reduction and denoising}{5}{section.4}\protected@file@percent }
+\newlabel{sec:pca}{{4}{5}{PCA for dimensionality reduction and denoising}{section.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}Explained variance}{5}{subsection.4.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Cumulative proportion of variance explained by the PCA of the clean training images.}}{5}{figure.caption.6}\protected@file@percent }
+\newlabel{fig:cpve}{{3}{5}{Cumulative proportion of variance explained by the PCA of the clean training images}{figure.caption.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}Why PCA removes noise: a bias--variance decomposition}{5}{subsection.4.2}\protected@file@percent }
+\newlabel{sec:biasvar}{{4.2}{5}{Why PCA removes noise: a bias--variance decomposition}{subsection.4.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Eigenvalues of the training PCA (log scale) and the noise variances $\sigma ^2$. Each dashed line crosses the spectrum at $q^*_\text  {theory}$.}}{6}{figure.caption.7}\protected@file@percent }
+\newlabel{fig:eigen}{{4}{6}{Eigenvalues of the training PCA (log scale) and the noise variances $\sigma ^2$. Each dashed line crosses the spectrum at $q^*_\text {theory}$}{figure.caption.7}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}Reconstruction results}{6}{subsection.4.3}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Validation MSE of the PCA reconstructions. Bold: minimum per noise level. Last column: reduction with respect to the noisy images.}}{6}{table.caption.8}\protected@file@percent }
+\newlabel{tab:mse}{{3}{6}{Validation MSE of the PCA reconstructions. Bold: minimum per noise level. Last column: reduction with respect to the noisy images}{table.caption.8}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Optimal number of components: theoretical rule vs.\ validation MSE.}}{6}{table.caption.10}\protected@file@percent }
+\newlabel{tab:qstar}{{4}{6}{Optimal number of components: theoretical rule vs.\ validation MSE}{table.caption.10}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Validation MSE of the reconstructions as a function of $q$. Dashed line: MSE of the noisy images.}}{7}{figure.caption.9}\protected@file@percent }
+\newlabel{fig:mse}{{5}{7}{Validation MSE of the reconstructions as a function of $q$. Dashed line: MSE of the noisy images}{figure.caption.9}{}}
+\@writefile{toc}{\contentsline {paragraph}{Interpretation.}{7}{section*.11}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces PCA reconstructions under high noise ($\sigma =150$) for $q\in \{10,43,86,150,400\}$.}}{8}{figure.caption.12}\protected@file@percent }
+\newlabel{fig:recon}{{6}{8}{PCA reconstructions under high noise ($\sigma =150$) for $q\in \{10,43,86,150,400\}$}{figure.caption.12}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {5}Classification}{8}{section.5}\protected@file@percent }
+\newlabel{sec:class}{{5}{8}{Classification}{section.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}Methods and modelling choices}{8}{subsection.5.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}Experimental conditions and tuning}{8}{subsection.5.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Validation accuracy of kNN as a function of $k$ in each condition.}}{9}{figure.caption.13}\protected@file@percent }
+\newlabel{fig:knnval}{{7}{9}{Validation accuracy of kNN as a function of $k$ in each condition}{figure.caption.13}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}Results}{9}{subsection.5.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Metrics.}{9}{section*.14}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces Test results (48,000 images) with the hyperparameters selected on the validation set.}}{10}{table.caption.15}\protected@file@percent }
+\newlabel{tab:results}{{5}{10}{Test results (48,000 images) with the hyperparameters selected on the validation set}{table.caption.15}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces Test accuracy by condition and classifier.}}{10}{figure.caption.16}\protected@file@percent }
+\newlabel{fig:accuracy}{{8}{10}{Test accuracy by condition and classifier}{figure.caption.16}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Discussion}{11}{section.6}\protected@file@percent }
+\newlabel{sec:discussion}{{6}{11}{Discussion}{section.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.1}Data leakage}{11}{subsection.6.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.2}Does PCA denoising improve classification?}{11}{subsection.6.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.3}Limitations and extensions}{11}{subsection.6.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {7}Conclusions}{12}{section.7}\protected@file@percent }
+\newlabel{sec:conclusions}{{7}{12}{Conclusions}{section.7}{}}
+\@writefile{toc}{\contentsline {paragraph}{1. The noise that reaches the images is not the noise we add.}{12}{section*.17}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{2. MNIST is approximately low-dimensional, and this is what PCA exploits.}{12}{section*.18}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{3. More components is not always better for denoising.}{12}{section*.19}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{4. kNN is more accurate and more robust to noise than a single tree.}{12}{section*.20}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{5. PCA denoising helps classification only when the noise is strong.}{12}{section*.21}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{6. The best hyperparameters depend on the data the model sees.}{12}{section*.22}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{7. Accuracy alone can hide important failures.}{13}{section*.23}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{8. The conclusions are reliable within the limits of the design.}{13}{section*.24}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {A}Reproducibility}{13}{appendix.A}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {B}Confusion matrices}{13}{appendix.B}\protected@file@percent }
+\newlabel{app:cm}{{B}{13}{Confusion matrices}{appendix.B}{}}
+\gdef \@abspage@last{14}
