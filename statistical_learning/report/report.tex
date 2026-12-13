@@ -1,0 +1,719 @@
+\documentclass[11pt,a4paper]{article}
+
+% ------------------------------------------------------------------
+% Packages
+% ------------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath}
+\usepackage{newtxtext,newtxmath} % Times-like text and math
+\usepackage{bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage[section]{placeins} % floats stay in their section
+\usepackage{hyperref}
+
+\graphicspath{{figures/}}
+
+% Placeholder if a figure has not been exported yet
+\newcommand{\fig}[2][\linewidth]{%
+  \IfFileExists{figures/#2}{\includegraphics[width=#1]{#2}}%
+  {\fbox{\parbox[c][4cm][c]{0.9\linewidth}{\centering\texttt{figures/#2}\\ (figure not exported yet)}}}}
+
+\newcommand{\R}{\mathbb{R}}
+\captionsetup{font=small}
+
+% ------------------------------------------------------------------
+\title{Image Denoising and Classification of Handwritten Digits:\\
+Gaussian Noise, PCA Reconstruction and Supervised Learning on MNIST}
+\author{Miguel García García \and Diego Froilán García Campos}
+\date{Statistical Learning --- Master in Big Data Analytics, UC3M\\ December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study how isotropic Gaussian noise affects MNIST images and two classifiers
+(k-nearest neighbours and a classification tree), and whether PCA
+reconstruction can undo the damage. We derive the distribution of the noise
+after clipping to $[0,255]$ (a censored normal), which predicts the empirical
+MSE of the noisy images to within 0.1\%, and a bias--variance decomposition of
+the reconstruction error, which shows that a component is worth keeping only if
+its eigenvalue exceeds the noise variance. The optimal number of components for
+reconstruction falls from $q^*=400$ to $q^*=43$ as $\sigma$ grows from 25 to
+150. PCA denoising does not help classification under low noise, but under high
+noise it raises the test accuracy of kNN from 73.9\% to 88.2\% and doubles that
+of the tree (32.6\% to 66.4\%).
+\end{abstract}
+
+% ==================================================================
+\section{Introduction}
+
+Real images are rarely clean, and a classifier trained on clean data may fail
+when the inputs are corrupted. Principal Component Analysis (PCA) offers a
+simple remedy: if the images live close to a low-dimensional subspace, projecting
+a noisy image onto it should keep the digit and discard most of the noise.
+
+We address three questions on the MNIST handwritten digits:
+(i) how isotropic Gaussian noise, once the pixels are clipped to the valid
+range, changes the images;
+(ii) how many principal components should be kept to reconstruct a noisy image,
+and why this number depends on the noise level; and
+(iii) whether PCA denoising improves classification, and for which classifier.
+
+Section~\ref{sec:data} describes the data and the experimental protocol,
+Section~\ref{sec:noise} the noise model, Section~\ref{sec:pca} the PCA
+analysis and Section~\ref{sec:class} the classification experiments.
+Section~\ref{sec:discussion} interprets the results and
+Section~\ref{sec:conclusions} concludes. All computations are in the
+accompanying R Markdown notebook.
+
+% ==================================================================
+\section{Data and experimental design}\label{sec:data}
+
+\subsection{The MNIST data}
+
+The data set contains $n = 60{,}000$ grayscale images of the digits 0--9.
+Each image has $28\times 28$ pixels and is stored as a vector
+$\mathbf{x}_i\in\R^{784}$ obtained by reading the image row by row, so pixel
+$(r,c)$ is variable $28(r-1)+c$. Intensities are integers in $[0,255]$, with
+no missing values. The data are sparse: 80.9\% of all pixel values are 0, and
+67 pixels (113 in the training set) are constant, mostly on the border.
+
+The classes are approximately balanced: in the training set the class counts
+range from 548 to 678 (imbalance ratio 1.24), and the validation and test sets
+show the same pattern. Figure~\ref{fig:digits} shows large within-class
+variability (slant, thickness, open or closed loops) and some pairs of classes
+that look alike (4--9, 7--9, 3--5, 3--8), which we expect to be the main
+sources of confusion.
+
+\begin{figure}[!htbp]
+  \centering
+  \fig[0.7\linewidth]{fig-digits-1.png}
+  \caption{Five random training images per class.}
+  \label{fig:digits}
+\end{figure}
+
+\subsection{Data split and leakage protocol}
+
+We split the data once, with seed \texttt{100601719}, into 10\% training
+($6{,}000$), 10\% validation ($6{,}000$) and 80\% test ($48{,}000$) images.
+The split is unusual but deliberate. kNN must compute the distance from every
+new image to every training image, so its cost grows with the size of the
+training set, and the training must be repeated for five conditions and two
+classifiers. With $6{,}000$ images (about 600 per class) the training set is
+still large enough to estimate the $784\times784$ covariance matrix for PCA
+($n_\text{train}/p\approx7.65$). A first attempt with a 70/15/15 split and
+denser grids was too slow. The large test set gives very precise estimates: the
+standard error of an accuracy of 0.9 is $\sqrt{0.9\cdot0.1/48000}\approx0.0014$.
+
+Table~\ref{tab:protocol} summarises which quantities are estimated on each set.
+The same split is used in every experiment.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{What is estimated on which set. Nothing is estimated on the test set.}
+  \label{tab:protocol}
+  \small
+  \begin{tabular}{lccc}
+    \toprule
+    Step & Training & Validation & Test \\
+    \midrule
+    Choice of $\sigma$ (signal s.d.) & estimated & -- & -- \\
+    Noise generation & independent & independent & independent \\
+    PCA ($\bm\mu$, $\mathbf{P}_q$) & estimated & applied & applied \\
+    Choice of $q^*$ (reconstruction MSE) & -- & selected & -- \\
+    Classifiers (kNN, tree) & fitted & tuned ($k$, configuration) & evaluated once \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% ==================================================================
+\section{Noise model}\label{sec:noise}
+
+\subsection{Isotropic Gaussian noise}
+
+Noisy images are generated as
+$\mathbf{x}_i^*=\mathbf{x}_i+\bm\varepsilon_i$, with
+$\bm\varepsilon_i\sim\mathcal{N}_{784}(\mathbf{0},\sigma^2\mathbf{I}_{784})$
+drawn independently for every image and every split. We use three levels,
+chosen relative to the standard deviation of the clean training pixels
+($\approx78.5$): low ($\sigma=25$, signal-to-noise ratio 3.1), medium
+($\sigma=75$, ratio 1.05) and high ($\sigma=150$, ratio 0.52; here $\pm2\sigma$
+already exceeds the whole pixel range).
+
+The covariance $\bm\Sigma=\sigma^2\mathbf{I}$ has three consequences. All
+pixels receive noise of the same variance, wherever they are and whatever their
+value. The off-diagonal entries are zero, and for jointly normal variables
+this means independence, so the noise at one pixel says nothing about its
+neighbours and looks like grain rather than blotches. Finally, all eigenvalues
+of $\bm\Sigma$ equal $\sigma^2$: the noise has no preferred direction and adds
+the same variance $\sigma^2$ to every direction of $\R^{784}$. This last
+property is what makes PCA denoising work (Section~\ref{sec:biasvar}).
+
+\subsection{Clipping: the noise that is actually added}\label{sec:clipping}
+
+Intensities must stay in $[0,255]$, so the noisy image is
+$x^*_{ij}=\min(\max(x_{ij}+\varepsilon_{ij},0),255)$. The noise that is actually
+added, $D_{ij}=x^*_{ij}-x_{ij}$, is therefore a \emph{censored} normal variable,
+not a $\mathcal{N}(0,\sigma^2)$. For a pixel with clean value $x$, let
+$\alpha=-x/\sigma$ and $\beta=(255-x)/\sigma$, and let $\phi$ and $\Phi$ be the
+standard normal density and distribution function. Splitting the expectation
+into the two censored tails and the interior, and using
+$\int_\alpha^\beta z\phi(z)\,dz=\phi(\alpha)-\phi(\beta)$ and
+$\int_\alpha^\beta z^2\phi(z)\,dz=\left[\Phi(z)-z\phi(z)\right]_\alpha^\beta$,
+\begin{align}
+  P(D=-x) &= \Phi(\alpha), \qquad P(D=255-x)=1-\Phi(\beta), \\
+  E[D] &= \sigma\left[\alpha\Phi(\alpha)+\beta\,(1-\Phi(\beta))+\phi(\alpha)-\phi(\beta)\right], \\
+  E[D^2] &= \sigma^2\left[\alpha^2\Phi(\alpha)+\beta^2(1-\Phi(\beta))+\Phi(\beta)-\Phi(\alpha)-\beta\phi(\beta)+\alpha\phi(\alpha)\right].
+\end{align}
+For a background pixel ($x=0$, so $\alpha=0$ and $\beta\approx\infty$) these
+reduce to
+\begin{equation}
+  P(x^*=0)=\tfrac12, \qquad E[D]=\frac{\sigma}{\sqrt{2\pi}}, \qquad E[D^2]=\frac{\sigma^2}{2}.
+\end{equation}
+Averaging the general expressions over the empirical distribution of clean pixel
+values gives the theoretical values in Table~\ref{tab:clipping}, which match
+the simulation almost exactly.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Theoretical (censored normal) vs.\ empirical effect of clipping.
+  MSE on the validation set; mean and proportion of zeros on the training set.}
+  \label{tab:clipping}
+  \begin{tabular}{rcccccc}
+    \toprule
+    & \multicolumn{2}{c}{$\text{MSE}_\text{noisy} = E[D^2]$}
+    & \multicolumn{2}{c}{$E[D]$}
+    & \multicolumn{2}{c}{$P(x^*=0)$} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+    $\sigma$ & theory & empirical & theory & empirical & theory & empirical \\
+    \midrule
+    25  & 339.9  & 339.6  & 7.42  & 7.43  & 41.1\% & 41.1\% \\
+    75  & 2919.7 & 2917.8 & 22.11 & 22.13 & 42.0\% & 42.1\% \\
+    150 & 9511.1 & 9504.4 & 42.14 & 42.24 & 43.5\% & 43.5\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Interpretation.} Clipping changes the noise in three ways. It is no
+longer centred: since 81\% of the pixels are background, where only positive
+noise survives, the images get brighter on average (by 7.4, 22.1 and 42.2
+intensity units). Its variance is smaller than $\sigma^2$: $\text{MSE}_\text{noisy}$
+is between $0.42\sigma^2$ and $0.54\sigma^2$, \emph{not} $\sigma^2$. And it depends on the clean
+value, so it is no longer identically distributed across pixels. Visually
+(Figure~\ref{fig:noise}), low noise adds a fine grain, medium noise makes the
+background grey, and under high noise the digits are barely visible; the
+histograms show the mass at 0 (41--43\% of the pixels) and a growing mass at 255
+(from 0.6\% in the clean images to 9.9\% for $\sigma=150$).
+
+\begin{figure}[!htbp]
+  \centering
+  \fig[0.6\linewidth]{fig-noise-1.png}
+
+  \vspace{0.8em}
+  \fig[0.85\linewidth]{fig-noise-2.png}
+  \caption{Effect of increasing $\sigma$. Top: clean and noisy images. Bottom:
+  pixel intensity distributions (training set).}
+  \label{fig:noise}
+\end{figure}
+
+% ==================================================================
+\section{PCA for dimensionality reduction and denoising}\label{sec:pca}
+
+\subsection{Explained variance}
+
+PCA is fitted on the clean training images only, with \texttt{prcomp}, centring
+but not scaling: all pixels are measured in the same units, and scaling is
+impossible because the 113 constant pixels have zero standard deviation. The
+spectrum decays fast (Figure~\ref{fig:cpve}): 43, 86 and 150 components (out
+of 784) explain 80\%, 90\% and 95\% of the variance, because neighbouring stroke
+pixels are strongly correlated. These are the numbers of components needed for
+\emph{dimensionality reduction}. The number used for \emph{reconstruction},
+$q^*$, is chosen separately by minimising the reconstruction error on the
+validation set.
+
+\begin{figure}[!htbp]
+  \centering
+  \fig[0.8\linewidth]{fig-cpve-1.png}
+  \caption{Cumulative proportion of variance explained by the PCA of the clean
+  training images.}
+  \label{fig:cpve}
+\end{figure}
+
+\subsection{Why PCA removes noise: a bias--variance decomposition}\label{sec:biasvar}
+
+The reconstruction with $q$ components is
+$\hat{\mathbf{x}}^*_{(q)}=\bm\mu+\mathbf{P}_q\mathbf{P}_q^\top(\mathbf{x}^*-\bm\mu)$,
+where $\mathbf{P}_q$ holds the first $q$ eigenvectors. Ignoring clipping, write
+$\mathbf{x}^*=\mathbf{x}+\bm\varepsilon$ with $\bm\varepsilon$ independent of
+$\mathbf{x}$. The reconstruction error is
+\begin{equation}
+  \hat{\mathbf{x}}^*_{(q)}-\mathbf{x}
+  = -\left(\mathbf{I}-\mathbf{P}_q\mathbf{P}_q^\top\right)(\mathbf{x}-\bm\mu)
+    + \mathbf{P}_q\mathbf{P}_q^\top\bm\varepsilon .
+\end{equation}
+The first term is the part of the digit outside the subspace; the second is the
+noise that survives the projection. The cross term has zero expectation, the
+first term has expected squared norm $\sum_{k>q}\lambda_k$, and
+$E\left[\|\mathbf{P}_q\mathbf{P}_q^\top\bm\varepsilon\|^2\right]=\sigma^2\,\mathrm{tr}(\mathbf{P}_q\mathbf{P}_q^\top)=q\sigma^2$.
+Hence
+\begin{equation}
+  \text{MSE}(q)=\frac{1}{p}\Bigg(\underbrace{\sum_{k>q}\lambda_k}_{\text{bias: lost signal}}
+  +\underbrace{q\,\sigma^2}_{\text{variance: kept noise}}\Bigg).
+\end{equation}
+Adding the $q$-th component changes the MSE by $(\sigma^2-\lambda_q)/p$, so the
+MSE decreases as long as $\lambda_q>\sigma^2$, and the optimal number of
+components is
+\begin{equation}
+  q^*_\text{theory}=\#\{k:\lambda_k>\sigma^2\}.
+\end{equation}
+A component is worth keeping only if it carries more signal variance than the
+noise adds to it. Because the noise adds the same $\sigma^2$ to every direction
+while the eigenvalues decrease, a larger $\sigma$ crosses the spectrum earlier
+(Figure~\ref{fig:eigen}) and $q^*$ must decrease.
+
+\begin{figure}[!htbp]
+  \centering
+  \fig[0.8\linewidth]{fig-eigen-1.png}
+  \caption{Eigenvalues of the training PCA (log scale) and the noise variances
+  $\sigma^2$. Each dashed line crosses the spectrum at $q^*_\text{theory}$.}
+  \label{fig:eigen}
+\end{figure}
+
+\subsection{Reconstruction results}
+
+We reconstruct the validation images for
+$q\in\{10,43,86,150,400\}$: the three thresholds of the explained-variance
+analysis, plus a small value (48.6\% of the variance) and a large one
+(99.6\%). Table~\ref{tab:mse} and Figure~\ref{fig:mse} show U-shaped MSE curves
+whose minimum moves to the left as the noise grows. With $q=784$ the
+reconstruction equals the noisy image, so the curves end at
+$\text{MSE}_\text{noisy}$.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Validation MSE of the PCA reconstructions. Bold: minimum per noise
+  level. Last column: reduction with respect to the noisy images.}
+  \label{tab:mse}
+  \begin{tabular}{lrrrrrrr}
+    \toprule
+    Noise & $\text{MSE}_\text{noisy}$ & $q=10$ & $q=43$ & $q=86$ & $q=150$ & $q=400$ & Reduction \\
+    \midrule
+    Low ($\sigma=25$)     & 339.6  & 2231.7 & 886.5  & 489.0  & 313.2  & \textbf{219.1} & 35.5\% \\
+    Medium ($\sigma=75$)  & 2917.8 & 2453.4 & 1305.0 & \textbf{1062.7} & 1091.7 & 1694.9 & 63.6\% \\
+    High ($\sigma=150$)   & 9504.4 & 3016.8 & \textbf{2379.9} & 2555.4 & 3108.0 & 5329.7 & 75.0\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \fig[\linewidth]{fig-mse-1.png}
+  \caption{Validation MSE of the reconstructions as a function of $q$. Dashed
+  line: MSE of the noisy images.}
+  \label{fig:mse}
+\end{figure}
+
+Table~\ref{tab:qstar} compares the empirical optimum with the rule of
+Section~\ref{sec:biasvar}.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Optimal number of components: theoretical rule vs.\ validation MSE.}
+  \label{tab:qstar}
+  \begin{tabular}{rcc}
+    \toprule
+    $\sigma$ & $q^*_\text{theory}=\#\{k:\lambda_k>\sigma^2\}$ & $q^*$ on the grid (validation MSE) \\
+    \midrule
+    25  & 252 & 400 \\
+    75  & 75  & 86 \\
+    150 & 30  & 43 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Interpretation.} The rule reproduces the main pattern: $q^*$
+decreases with the noise. It always falls short of the empirical optimum because
+it assumes that the full variance $\sigma^2$ enters every pixel, while clipping
+lets in much less noise (Table~\ref{tab:clipping}); with less noise, it pays to
+keep more components. For low noise the grid jumps from 150 to 400, so the
+optimum is only loosely determined: it may lie anywhere in between.
+
+Visually (Figure~\ref{fig:recon}), $q=10$ removes all the noise but turns the
+digits into blurred, generic shapes (a 4 becomes 9-like). Around the optimum the
+digits are clearly recognisable, and large values of $q$ let the grain come
+back. The border is always clean: the constant pixels have zero loadings in every
+component with a positive eigenvalue, so the reconstruction sets them to their
+mean, whatever the noise. Under high noise, however, grey residual blotches
+remain around the digit, where the loadings are large and the noise is
+projected back.
+
+\begin{figure}[!htbp]
+  \centering
+  \fig[\linewidth]{fig-recon-3.png}
+  \caption{PCA reconstructions under high noise ($\sigma=150$) for
+  $q\in\{10,43,86,150,400\}$.}
+  \label{fig:recon}
+\end{figure}
+
+% ==================================================================
+\section{Classification}\label{sec:class}
+
+\subsection{Methods and modelling choices}
+
+We use two methods that use the pixels in very different ways, so we expect
+them to react differently to noise.
+
+\textbf{k-nearest neighbours (kNN)} classifies an image by majority vote among
+its $k$ closest training images in Euclidean distance (\texttt{class::knn},
+ties broken at random). Small $k$ gives a flexible, high-variance classifier;
+large $k$ a smoother, more biased one. No standardisation is applied, for the
+same reasons as in PCA.
+
+\textbf{Classification trees} (\texttt{rpart}) split the pixel space
+recursively with rules $x_j\le t$ that minimise the Gini impurity. Complexity is
+controlled by \texttt{minsplit} (minimum node size to attempt a split),
+\texttt{maxdepth} and \texttt{cp} (minimum relative improvement to keep a
+split). A single tree is interpretable but has high variance, and each decision
+depends on a single pixel.
+
+QDA was not an option: with about 600 training images per class and $p=784$,
+the class covariance matrices are singular.
+
+\subsection{Experimental conditions and tuning}
+
+We use five conditions with the same split:
+\begin{itemize}\setlength\itemsep{0pt}
+  \item \textbf{Clean:} train, tune and test on clean images.
+  \item \textbf{Noisy low / high} ($\sigma=25$, 150): train, tune and test on the noisy images.
+  \item \textbf{PCA low / high:} the noisy training, validation and test images
+  are centred with the clean training mean, projected onto the first $q^*$
+  training eigenvectors ($q^*=400$ and 43), reconstructed and clipped; the
+  classifiers are trained, tuned and tested on the reconstructions.
+\end{itemize}
+In every condition the hyperparameters are chosen by validation accuracy over
+$k\in\{1,5,9,13,17\}$ and five tree configurations, from a fully grown tree
+(\texttt{minsplit}=2, \texttt{maxdepth}=30, \texttt{cp}=0) to a strongly
+constrained one (40, 15, 0.005). The chosen model is then evaluated once on the
+test set.
+
+\begin{figure}[!htbp]
+  \centering
+  \fig[0.8\linewidth]{fig-knn-val-1.png}
+  \caption{Validation accuracy of kNN as a function of $k$ in each condition.}
+  \label{fig:knnval}
+\end{figure}
+
+Figure~\ref{fig:knnval} shows the validation curves of kNN. With clean or
+low-noise images the best value is $k=5$. Under high noise, $k=1$ is clearly the
+worst (66.3\%) and the optimum moves to $k=13$: averaging over more neighbours
+compensates for the noisy distances. After PCA the curve is flat again
+($k=9$). For the tree, the second configuration (5, 30, 0.0005) wins in all
+conditions except noisy high (10, 25, 0.001). The fully grown tree is always
+worse (for example 78.2\% vs.\ 79.6\% on clean images), a clear sign of
+overfitting, and the most constrained tree underfits (64.3\%).
+
+\subsection{Results}
+
+\paragraph{Metrics.} Let $n_{k\ell}$ be the number of test images of class $k$
+predicted as class $\ell$ (the entries of the confusion matrix). The test
+accuracy is $\sum_c n_{cc}/n_\text{test}$. Accuracy aggregates all classes into
+a single ratio and can hide a classifier that sends many images to a few
+classes, so for each class $c$ we also compute
+\begin{equation}
+  \text{Precision}_c=\frac{n_{cc}}{\sum_k n_{kc}},\qquad
+  \text{Recall}_c=\frac{n_{cc}}{\sum_\ell n_{c\ell}},\qquad
+  \text{F1}_c=\frac{2\,\text{Precision}_c\,\text{Recall}_c}{\text{Precision}_c+\text{Recall}_c},
+\end{equation}
+and average them over the ten classes with equal weights (Macro-Precision,
+Macro-Recall and Macro-F1). Precision answers ``when the model predicts $c$, how
+often is it right?'' and recall ``how many images of class $c$ does it find?''.
+Since the classes are balanced, Macro-Recall is close to accuracy; a gap between
+Macro-Precision and Macro-Recall signals that some class is over-predicted.
+
+Table~\ref{tab:results} and Figure~\ref{fig:accuracy} report the test results.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Test results (48,000 images) with the hyperparameters selected on
+  the validation set.}
+  \label{tab:results}
+  \begin{tabular}{llccccc}
+    \toprule
+    Condition & Classifier & Selected & Accuracy & Macro-P & Macro-R & Macro-F1 \\
+    \midrule
+    Clean       & kNN  & $k=5$  & 0.936 & 0.939 & 0.936 & 0.936 \\
+                & Tree & 5/30/0.0005 & 0.794 & 0.792 & 0.791 & 0.791 \\
+    Noisy low   & kNN  & $k=5$  & 0.934 & 0.937 & 0.933 & 0.934 \\
+                & Tree & 5/30/0.0005 & 0.738 & 0.735 & 0.735 & 0.735 \\
+    PCA low     & kNN  & $k=5$  & 0.936 & 0.938 & 0.935 & 0.935 \\
+                & Tree & 5/30/0.0005 & 0.736 & 0.733 & 0.733 & 0.733 \\
+    Noisy high  & kNN  & $k=13$ & 0.739 & 0.795 & 0.733 & 0.742 \\
+                & Tree & 10/25/0.001 & 0.326 & 0.317 & 0.321 & 0.317 \\
+    PCA high    & kNN  & $k=9$  & 0.882 & 0.887 & 0.880 & 0.881 \\
+                & Tree & 5/30/0.0005 & 0.664 & 0.661 & 0.661 & 0.660 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \fig[0.8\linewidth]{fig-accuracy-1.png}
+  \caption{Test accuracy by condition and classifier.}
+  \label{fig:accuracy}
+\end{figure}
+
+kNN is more accurate than the tree in every condition. Low noise barely affects
+kNN (93.6\% to 93.4\%) but costs the tree 5.6 points. High noise lowers kNN to
+73.9\% and the tree to 32.6\%. PCA reconstruction recovers most of that loss:
+88.2\% for kNN and 66.4\% for the tree.
+
+The confusion matrices (Appendix~\ref{app:cm}) show that on clean images the
+errors concentrate on the similar pairs of Section~\ref{sec:data}: the largest
+off-diagonal counts for kNN are 4$\to$9 (278), 2$\to$7 (149) and 8$\to$3 (141). Under high noise
+a different pattern appears: kNN predicts the digit 1 for 11,120 test images,
+twice its true frequency (5,376), and the largest errors are 2$\to$1 (1,239) and
+8$\to$1 (1,146). This is why its Macro-Precision (0.795) is clearly above its
+Macro-Recall (0.733), and why the recall of 2, 8 and 5 falls to 0.54, 0.51 and
+0.58. After PCA the predictions of 1 drop to 6,413, both metrics are balanced
+again (0.887 and 0.880) and the usual similar pairs dominate.
+
+% ==================================================================
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Data leakage}
+
+Leakage occurs when information from the validation or test images is used to
+build the model, which makes the estimated performance too optimistic. We
+prevented it at every step (Table~\ref{tab:protocol}). The split is made once
+and shared by all experiments, and the exploratory choices that use pixel values
+(the choice of $\sigma$, the example images) use only the training set. The noise
+is drawn independently for every split, so no noise realisation is shared
+between training and test images, and clipping is a fixed rule with no estimated
+parameters. PCA ($\bm\mu$, $\mathbf{P}_q$) is fitted on the training set and
+applied without refitting; $q^*$ is chosen with the validation MSE. The
+hyperparameters are chosen with validation accuracy, and the test set is used
+once per condition and classifier.
+
+The test set must stay untouched because every decision made by looking at it
+adapts the model to those particular images, and its error would no longer
+estimate the error on new data. The validation and test accuracies differ by at
+most 1.2 points (noisy-high kNN: 75.1\% vs.\ 73.9\%), so the tuning did not
+overfit the validation set either.
+
+\subsection{Does PCA denoising improve classification?}
+
+\emph{It depends on the noise level.} Under low noise PCA does not help: kNN
+goes from 93.4\% to 93.6\% and the tree from 73.8\% to 73.6\%, differences of
+the order of one standard error (about 0.2 points). Under high noise the gain is
+large for both classifiers (kNN +14.3 points, tree +33.8 points), although
+neither recovers its clean accuracy.
+
+The tree benefits more because each split looks at a single pixel, which the
+noise corrupts independently; PCA replaces every pixel by a combination of the
+$q^*$ components, so the thresholds act on smoothed values and the border pixels
+return to their mean.
+
+Reconstruction quality and accuracy do not always go together. Under low noise
+PCA reduces the MSE by 35\% and yet kNN does not improve. For kNN, ignoring
+clipping, the expected squared distance between two noisy images is
+\begin{equation}
+  E\left[\|\mathbf{x}^*-\mathbf{x}_i^*\|^2\right]=\|\mathbf{x}-\mathbf{x}_i\|^2+2p\sigma^2,
+\end{equation}
+so on average the noise adds the same amount to every distance and does not
+change the ranking of the neighbours. What changes it is the random part:
+$\|\bm\varepsilon-\bm\varepsilon_i\|^2/(2\sigma^2)\sim\chi^2_p$, whose standard
+deviation is $\sigma^2\sqrt{8p}\approx79\,\sigma^2$. This fluctuation is small
+compared with the distances between digits for $\sigma=25$, but 36 times larger
+for $\sigma=150$, enough to scramble the neighbours. PCA reduces it by keeping
+only $q^*$ of the $p$ noise dimensions.
+
+The collapse towards the digit 1 is a plausible consequence of the same effect:
+when the noise dominates the distances, a thin digit with little ink, such as a
+1, can end up close to many images of other classes. Finally, $q^*$ minimises the
+reconstruction MSE, not the classification error, so another $q$ could give a
+higher accuracy.
+
+\subsection{Limitations and extensions}
+
+Isotropic Gaussian noise is not a realistic model for many kinds of image
+corruption. Real corruption is often spatially correlated (blur, smudges,
+scratches), non-Gaussian (salt-and-pepper noise, dead pixels, occlusions) or
+dependent on the intensity (sensor noise is stronger in bright areas). Even in
+our simulation, clipping breaks the model: the noise that is actually added is
+neither centred nor homoscedastic (Section~\ref{sec:clipping}).
+
+PCA also has limitations. It is linear and global: the same components are used
+for every digit, and the residual noise around the strokes under high noise shows
+that it cannot separate noise that falls inside the signal subspace. $q$ is
+chosen by MSE, which does not always match accuracy. And we fitted PCA on clean
+training images, which are often not available in practice.
+
+A natural extension is a general covariance
+$\Sigma_{jk}=\sigma^2\rho^{d(j,k)}$, where $d(j,k)$ is the distance between pixels
+$j$ and $k$, which produces spatially correlated noise closer to real blur. Such
+noise would concentrate its variance in the smooth, leading directions, which
+are also where the digits live, so PCA should denoise it much less well. Other
+extensions are kernel PCA, to capture non-linear structure, and choosing $q$
+by validation accuracy instead of MSE.
+
+% ==================================================================
+\section{Conclusions}\label{sec:conclusions}
+
+We return to the three questions of the introduction and then summarise what
+the experiments say about the methods.
+
+\paragraph{1. The noise that reaches the images is not the noise we add.}
+Isotropic Gaussian noise treats every pixel alike, but clipping to $[0,255]$
+turns it into a censored normal that depends on the clean value. Because 81\% of
+the pixels are background, where only positive noise survives, the images become
+brighter on average (by 7.4, 22.1 and 42.2 intensity units) and lose contrast,
+and the mean squared error of the noisy images is only $0.42$--$0.54\,\sigma^2$.
+Our closed-form expressions predict these quantities to within 0.1\%
+(Table~\ref{tab:clipping}). The practical consequence is that every comparison
+must use the measured $\text{MSE}_\text{noisy}$, not $\sigma^2$.
+
+\paragraph{2. MNIST is approximately low-dimensional, and this is what PCA
+exploits.} 43, 86 and 150 of the 784 components explain 80\%, 90\% and 95\% of
+the variance (Figure~\ref{fig:cpve}), because neighbouring stroke pixels are
+strongly correlated and the border pixels barely vary. These are the numbers of
+components needed to \emph{represent} the digits; they are not the numbers that
+best \emph{denoise} them.
+
+\paragraph{3. More components is not always better for denoising.} Every extra
+component recovers some detail of the digit but also lets $\sigma^2$ of noise
+back in, so the reconstruction error is U-shaped in $q$ (Figure~\ref{fig:mse}).
+The optimum falls from $q^*=400$ to 86 to 43 as $\sigma$ grows, and PCA
+reduces the MSE of the noisy images by 35\%, 64\% and 75\%
+(Table~\ref{tab:mse}). The bias--variance decomposition of
+Section~\ref{sec:biasvar} explains the pattern: a component is worth keeping only
+if its eigenvalue exceeds the noise variance. The rule $\lambda_k>\sigma^2$
+(252, 75 and 30 components) reproduces the trend and slightly underestimates the
+optimum, because clipping lets in less noise than $\sigma^2$
+(Table~\ref{tab:qstar}). A very small $q$ removes all the noise but also the
+identity of the digit ($q=10$ turns a 4 into a 9-like shape).
+
+\paragraph{4. kNN is more accurate and more robust to noise than a single tree.}
+kNN wins in every condition, by 14 points on clean images (93.6\% vs.\ 79.4\%) and
+by 41 points under high noise (73.9\% vs.\ 32.6\%). kNN compares whole images, so
+independent pixel noise is partly averaged out in the distance; each split of a
+tree looks at a single pixel, which the noise corrupts directly. This is visible
+already at low noise: kNN loses 0.2 points and the tree 5.6.
+
+\paragraph{5. PCA denoising helps classification only when the noise is strong.}
+Under low noise it brings no improvement: the changes (kNN 93.4\% to 93.6\%, tree
+73.8\% to 73.6\%) are of the order of one standard error, even though the
+reconstruction MSE falls by 35\%. Under high noise it recovers most of the lost
+accuracy: kNN rises from 73.9\% to 88.2\% and the tree doubles, from 32.6\% to
+66.4\% (Figure~\ref{fig:accuracy}), although neither reaches its clean accuracy.
+Better reconstructions do not automatically mean better classification: for kNN,
+low noise adds roughly the same amount to every distance and leaves the ranking
+of the neighbours unchanged, so there is nothing for PCA to fix.
+
+\paragraph{6. The best hyperparameters depend on the data the model sees.}
+Under high noise the best $k$ grows from 5 to 13, because averaging more
+neighbours compensates for noisy distances, and after PCA it falls back to 9
+(Figure~\ref{fig:knnval}). For the tree, the fully grown configuration is always
+worse than a slightly pruned one, a clear sign of overfitting. Tuning on the
+validation set in every condition is therefore necessary, not a formality.
+
+\paragraph{7. Accuracy alone can hide important failures.} Under high noise kNN
+predicts the digit 1 for 11,120 of the 48,000 test images, twice its true
+frequency, and the recall of the digits 2, 8 and 5 falls to 0.54, 0.51 and 0.58.
+The macro metrics reveal this (Macro-Precision 0.795 vs.\ Macro-Recall 0.733);
+after PCA the predictions are balanced again (0.887 vs.\ 0.880).
+
+\paragraph{8. The conclusions are reliable within the limits of the design.}
+The training/validation/test protocol prevents leakage at every step, and the
+validation and test accuracies differ by at most 1.2 points, so the reported
+results are not an artefact of tuning. They hold, however, for isotropic Gaussian
+noise and a linear, global PCA fitted on clean images. With correlated or
+non-Gaussian corruption, or without clean training images, PCA denoising would
+likely be much less effective, and $q$ should then be chosen by validation
+accuracy rather than by reconstruction error.
+
+% ==================================================================
+\appendix
+\section{Reproducibility}
+
+All results are produced by the R Markdown notebook (R 4.6.1; packages
+\texttt{MASS} for \texttt{mvrnorm}, \texttt{class} and \texttt{rpart}). The seed
+\texttt{100601719} is set before the split, before the generation of the noise
+(once, so that the three splits receive independent noise) and before every call
+to \texttt{knn} (random tie-breaking). Figure~\ref{fig:digits} uses the seed
+\texttt{1006016719}. The classification experiments take about 16--18 minutes per
+condition (about 1.5 hours in total).
+
+\section{Confusion matrices}\label{app:cm}
+
+Rows are the true classes and columns the predicted classes (test set, kNN).
+The remaining matrices are in the notebook.
+
+\begin{table}[!htbp]
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{c|rrrrrrrrrr}
+    \multicolumn{11}{c}{\textbf{Clean}, $k=5$} \\
+    \toprule
+      & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 \\
+    \midrule
+    0 & 4674 & 3 & 1 & 3 & 0 & 11 & 40 & 5 & 6 & 6 \\
+    1 & 0 & 5335 & 14 & 3 & 7 & 0 & 2 & 5 & 2 & 8 \\
+    2 & 55 & 144 & 4252 & 36 & 17 & 9 & 26 & 149 & 26 & 17 \\
+    3 & 14 & 43 & 41 & 4548 & 1 & 99 & 10 & 54 & 46 & 48 \\
+    4 & 9 & 88 & 6 & 0 & 4284 & 6 & 30 & 19 & 1 & 278 \\
+    5 & 33 & 35 & 3 & 85 & 15 & 4010 & 74 & 16 & 17 & 51 \\
+    6 & 42 & 24 & 2 & 0 & 2 & 25 & 4619 & 0 & 3 & 2 \\
+    7 & 5 & 91 & 16 & 1 & 22 & 4 & 0 & 4765 & 1 & 90 \\
+    8 & 24 & 134 & 22 & 141 & 32 & 133 & 30 & 29 & 4043 & 117 \\
+    9 & 19 & 32 & 4 & 56 & 76 & 10 & 4 & 132 & 9 & 4419 \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.6em}
+  \begin{tabular}{c|rrrrrrrrrr}
+    \multicolumn{11}{c}{\textbf{Noisy high}, $k=13$} \\
+    \toprule
+      & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 \\
+    \midrule
+    0 & 4280 & 90 & 6 & 48 & 9 & 82 & 113 & 60 & 21 & 40 \\
+    1 & 0 & 5346 & 2 & 6 & 3 & 0 & 1 & 10 & 2 & 6 \\
+    2 & 78 & 1239 & 2575 & 178 & 82 & 11 & 104 & 243 & 130 & 91 \\
+    3 & 34 & 700 & 42 & 3629 & 12 & 129 & 32 & 103 & 109 & 114 \\
+    4 & 3 & 511 & 6 & 7 & 3156 & 15 & 67 & 184 & 8 & 764 \\
+    5 & 61 & 747 & 3 & 453 & 69 & 2512 & 105 & 112 & 91 & 186 \\
+    6 & 68 & 473 & 5 & 14 & 51 & 59 & 3992 & 21 & 13 & 23 \\
+    7 & 3 & 512 & 9 & 11 & 62 & 9 & 1 & 4156 & 7 & 225 \\
+    8 & 33 & 1146 & 31 & 408 & 93 & 146 & 42 & 108 & 2415 & 283 \\
+    9 & 32 & 356 & 7 & 57 & 285 & 21 & 8 & 581 & 15 & 3399 \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.6em}
+  \begin{tabular}{c|rrrrrrrrrr}
+    \multicolumn{11}{c}{\textbf{PCA high}, $q^*=43$, $k=9$} \\
+    \toprule
+      & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 \\
+    \midrule
+    0 & 4536 & 4 & 9 & 14 & 3 & 27 & 98 & 13 & 23 & 22 \\
+    1 & 0 & 5326 & 12 & 3 & 3 & 2 & 6 & 9 & 5 & 10 \\
+    2 & 47 & 221 & 4009 & 61 & 27 & 21 & 66 & 141 & 91 & 47 \\
+    3 & 16 & 121 & 81 & 4204 & 13 & 125 & 35 & 72 & 150 & 87 \\
+    4 & 5 & 120 & 13 & 3 & 3835 & 8 & 85 & 55 & 6 & 591 \\
+    5 & 40 & 98 & 6 & 237 & 36 & 3565 & 120 & 46 & 91 & 100 \\
+    6 & 45 & 57 & 6 & 3 & 14 & 40 & 4529 & 4 & 10 & 11 \\
+    7 & 5 & 192 & 19 & 6 & 45 & 8 & 1 & 4529 & 3 & 187 \\
+    8 & 27 & 185 & 43 & 184 & 53 & 146 & 58 & 62 & 3789 & 158 \\
+    9 & 21 & 89 & 4 & 45 & 190 & 29 & 13 & 300 & 48 & 4022 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\end{document}
