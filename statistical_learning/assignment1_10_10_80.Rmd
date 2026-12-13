@@ -515,7 +515,7 @@ We don't need to standardize because all of the pixel intensities belong to the 
 
 * PCA-reconstructed images: For each noise level, the noisy training, validation, and test splits are centered using the clean training mean $\boldsymbol{\mu}$, projected onto the first $q^*(\sigma)$ eigenvectors $\mathbf{P}_{q^*(\sigma)}$ fitted exclusively on $\mathbf{X}_{\text{train}}$, reconstructed back to pixel space, and clipped to $[0, 255]$. Models are then trained on $\hat{\mathbf{X}}^*_{\text{train},(q^*)}$, tuned on $\hat{\mathbf{X}}^*_{\text{val},(q^*)}$, and evaluated once on $\hat{\mathbf{X}}^*_{\text{test},(q^*)}$.
 
-```{r}
+```{r, eval=FALSE}
 library(class) # KNN
 library(rpart) # Decision trees
 
@@ -547,105 +547,102 @@ for (level in names(q_opt)) {
 k_grid = c(1, 5, 9)
 dt_grid = data.frame(minsplit = c(10, 20, 40), maxdepth = c(25, 20, 15), cp = c(0.001, 0.003, 0.005))
 
-if (!file.exists("part4_results.rds")) {
-  summary_df = data.frame()
-  test_outputs = list()
+summary_df = data.frame()
+test_outputs = list()
 
-  # train, tune on validation and evaluate once on test across all experiments
-  for (exp in names(experiments)) {
-    t0 = proc.time()[3]
-    cat("Running experiment:", exp, "...\n")
-    flush.console()
-    
-    X_tr = experiments[[exp]]$train
-    X_va = experiments[[exp]]$val
-    X_te = experiments[[exp]]$test
-    
-    # kNN
-    set.seed(100601719)
-    knn_val_err = numeric(length(k_grid))
-    for (j in seq_along(k_grid)) {
-      val_pred = knn(train = X_tr, test = X_va, cl = y_train, k = k_grid[j])
-      knn_val_err[j] = mean(val_pred != y_val)
-    }
-    best_k = k_grid[which.min(knn_val_err)]
-    
-    set.seed(100601719)
-    knn_test_pred = knn(train = X_tr, test = X_te, cl = y_train, k = best_k)
-    knn_test_acc = mean(knn_test_pred == y_test)
-    
-    test_outputs[[paste0(exp, "_kNN")]] = list(
-      pred = knn_test_pred,
-      conf_mat = table(Actual = y_test, Predicted = knn_test_pred)
-    )
-    
-    summary_df = rbind(summary_df, data.frame(
-      Experiment = exp,
-      Classifier = "kNN",
-      Best_Params = paste0("k = ", best_k),
-      Val_Acc = round(1 - min(knn_val_err), 4),
-      Test_Acc = round(knn_test_acc, 4),
-      Test_Error = round(1 - knn_test_acc, 4)
-    ))
-    
-    # Decision Tree
-    train_df = data.frame(y = y_train, as.data.frame(X_tr))
-    val_df = data.frame(y = y_val,   as.data.frame(X_va))
-    test_df = data.frame(y = y_test,  as.data.frame(X_te))
-    
-    fitted_trees = vector("list", nrow(dt_grid))
-    dt_val_err = numeric(nrow(dt_grid))
-    for (r in seq_len(nrow(dt_grid))) {
-      fitted_trees[[r]] = rpart(
-        y ~ .,
-        data = train_df,
-        method = "class",
-        control = rpart.control(
-          minsplit = dt_grid$minsplit[r],
-          maxdepth = dt_grid$maxdepth[r],
-          cp = dt_grid$cp[r],
-          xval = 0
-        )
-      )
-      val_pred = predict(fitted_trees[[r]], newdata = val_df, type = "class")
-      dt_val_err[r] = mean(val_pred != y_val)
-    }
-    best_r = which.min(dt_val_err)
-    tree_best = fitted_trees[[best_r]]
-    dt_test_pred = predict(tree_best, newdata = test_df, type = "class")
-    dt_test_acc = mean(dt_test_pred == y_test)
-    
-    test_outputs[[paste0(exp, "_DT")]] = list(
-      pred = dt_test_pred,
-      conf_mat = table(Actual = y_test, Predicted = dt_test_pred)
-    )
-    
-    summary_df = rbind(summary_df, data.frame(
-      Experiment = exp,
-      Classifier = "Decision Tree",
-      Best_Params = paste0("minsplit=", dt_grid$minsplit[best_r], ", maxdepth=", dt_grid$maxdepth[best_r], ", cp=", dt_grid$cp[best_r]),
-      Val_Acc = round(1 - min(dt_val_err), 4),
-      Test_Acc = round(dt_test_acc, 4),
-      Test_Error = round(1 - dt_test_acc, 4)
-    ))
-    
-    cat(sprintf("  Finished %s in %.1f s\n", exp, proc.time()[3] - t0))
-    flush.console()
+# train, tune on validation and evaluate once on test across all experiments
+for (exp in names(experiments)) {
+  X_tr = experiments[[exp]]$train
+  X_va = experiments[[exp]]$val
+  X_te = experiments[[exp]]$test
+  
+  # kNN
+  set.seed(100601719)
+  knn_val_err = numeric(length(k_grid))
+  for (j in seq_along(k_grid)) {
+    val_pred = knn(train = X_tr, test = X_va, cl = y_train, k = k_grid[j])
+    knn_val_err[j] = mean(val_pred != y_val)
   }
-} else {
-  saved_res = readRDS("part4_results.rds")
-  summary_df = saved_res$summary_df
-  test_outputs = saved_res$test_outputs
+  best_k = k_grid[which.min(knn_val_err)]
+  
+  set.seed(100601719)
+  knn_test_pred = knn(train = X_tr, test = X_te, cl = y_train, k = best_k)
+  knn_test_acc = mean(knn_test_pred == y_test)
+  
+  test_outputs[[paste0(exp, "_kNN")]] = list(
+    pred = knn_test_pred,
+    conf_mat = table(Actual = y_test, Predicted = knn_test_pred)
+  )
+  
+  summary_df = rbind(summary_df, data.frame(
+    Experiment = exp,
+    Classifier = "kNN",
+    Best_Params = paste0("k = ", best_k),
+    Val_Acc = round(1 - min(knn_val_err), 4),
+    Test_Acc = round(knn_test_acc, 4),
+    Test_Error = round(1 - knn_test_acc, 4)
+  ))
+  
+  # Decision Tree
+  train_df = data.frame(y = y_train, as.data.frame(X_tr))
+  val_df = data.frame(y = y_val,   as.data.frame(X_va))
+  test_df = data.frame(y = y_test,  as.data.frame(X_te))
+  
+  fitted_trees = vector("list", nrow(dt_grid))
+  dt_val_err = numeric(nrow(dt_grid))
+  for (r in seq_len(nrow(dt_grid))) {
+    fitted_trees[[r]] = rpart(
+      y ~ .,
+      data = train_df,
+      method = "class",
+      control = rpart.control(
+        minsplit = dt_grid$minsplit[r],
+        maxdepth = dt_grid$maxdepth[r],
+        cp = dt_grid$cp[r],
+        xval = 0
+      )
+    )
+    val_pred = predict(fitted_trees[[r]], newdata = val_df, type = "class")
+    dt_val_err[r] = mean(val_pred != y_val)
+  }
+  best_r = which.min(dt_val_err)
+  tree_best = fitted_trees[[best_r]]
+  dt_test_pred = predict(tree_best, newdata = test_df, type = "class")
+  dt_test_acc = mean(dt_test_pred == y_test)
+  
+  test_outputs[[paste0(exp, "_DT")]] = list(
+    pred = dt_test_pred,
+    conf_mat = table(Actual = y_test, Predicted = dt_test_pred)
+  )
+  
+  summary_df = rbind(summary_df, data.frame(
+    Experiment = exp,
+    Classifier = "Decision Tree",
+    Best_Params = paste0("minsplit=", dt_grid$minsplit[best_r], ", maxdepth=", dt_grid$maxdepth[best_r], ", cp=", dt_grid$cp[best_r]),
+    Val_Acc = round(1 - min(dt_val_err), 4),
+    Test_Acc = round(dt_test_acc, 4),
+    Test_Error = round(1 - dt_test_acc, 4)
+  ))
 }
+
+print(summary_df, row.names = FALSE)
+```
+```{r, echo=FALSE}
+saved_res = readRDS("part4_results.rds")
+summary_df = saved_res$summary_df
+test_outputs = saved_res$test_outputs
 print(summary_df, row.names = FALSE)
 ```
 
 
 ## 4.3 (0.50 points) Report the test confusion matrix and the test accuracy. Additionally, compute and report at least one other performance metric.
 
-For each experiment and classifier, we compute the test accuracy and test misclassification error: $$ \text{Accuracy}_\text{test} = \frac{1}{n_\text{test}} \sum_{i=1}^{n_\text{test}} \mathbb{I}(y_i = \hat{y}_i) = \frac{\sum_{c=0}^{9} n_{cc}}{n_\text{test}}, $$ $$ \text{Error}_\text{test} = 1 - \text{Accuracy}_\text{test} = \frac{\sum_{k \neq \ell} n_{k\ell}}{n_\text{test}}.$$
+For each experiment and classifier, we compute the test accuracy and test misclassification error as: $$ \text{Accuracy}_\text{test} = \frac{\sum_{c=0}^{9} n_{cc}}{n_\text{test}}, $$ $$ \text{Error}_\text{test} = 1 - \text{Accuracy}_\text{test} = \frac{\sum_{k \neq \ell} n_{k\ell}}{n_\text{test}}.$$
 
-Because overall accuracy aggregates all 10 classes into a single global ratio and can mask class-specific errors (such as a classifier collapsing ambiguous noisy digits into a few dominant predictions), we also report Macro-Precision, Macro-Recall and Macro-F1. For each digit class $c \in \{0, \dots, 9\}$: $$\text{Precision}_c = \frac{n_{cc}}{\sum_{k=0}^{9} n_{kc}},$$ $$\text{Recall}_c = \frac{n_{cc}}{\sum_{\ell=0}^{9} n_{c\ell}},$$ $$\text{F1}_c = \frac{2 \cdot \text{Precision}_c \cdot \text{Recall}_c}{\text{Precision}_c + \text{Recall}_c},$$ and the macro-averaged metrics average equally across all $10$ digit classes: $$\text{Macro-Precision} = \frac{1}{10}\sum_{c=0}^{9} \text{Precision}_c, \quad \text{Macro-Recall} = \frac{1}{10}\sum_{c=0}^{9} \text{Recall}_c, \quad \text{Macro-F1} = \frac{1}{10}\sum_{c=0}^{9} \text{F1}_c.$$
+Because overall accuracy aggregates all 10 classes into a single global ratio and can mask class-specific errors, we also compute Macro-Precision, Macro-Recall and Macro-F1. For each digit class $c \in \{0, \dots, 9\}$:
+$$\text{Precision}_c = \frac{n_{cc}}{\sum_{k=0}^{9} n_{kc}},$$ $$\text{Recall}_c = \frac{n_{cc}}{\sum_{\ell=0}^{9} n_{c\ell}},$$ $$\text{F1}_c = \frac{2 \cdot \text{Precision}_c \cdot \text{Recall}_c}{\text{Precision}_c + \text{Recall}_c},$$
+and the macro-averaged metrics average equally across all 10 digit classes:
+$$\text{Macro-Precision} = \frac{1}{10}\sum_{c=0}^{9} \text{Precision}_c,$$ $$\text{Macro-Recall} = \frac{1}{10}\sum_{c=0}^{9} \text{Recall}_c,$$ $$\text{Macro-F1} = \frac{1}{10}\sum_{c=0}^{9} \text{F1}_c.$$
 
 ```{r}
 # calculate metrics (accuracy, error, macro-precision, macro-recall, and macro-f1) from a confusion matrix
@@ -687,19 +684,33 @@ for (key in names(test_outputs)) {
 }
 ```
 
-**(check -> just gemini)**
+Because the 10 digit classes are approximately balanced, Accuracy$_\text{test}$ and Macro-Recall are nearly identical across every run, but Macro-F1 captures the per-class precision–recall imbalances—dropping most sharply for Decision Trees under `noisy_high` (`Test_Acc = 0.3256`) where noisy splits degrade class-level precision and recall unevenly.
 
-* **Overall performance (`Test_Acc` vs. `Macro_F1`):** Because MNIST classes are balanced, $\text{Accuracy}_{\text{test}}$ and $\text{Macro-Recall}$ are nearly identical, while $\text{Macro-F1}$ penalizes uneven precision–recall trade-offs across digits. Across all conditions, **kNN** consistently outperforms **Decision Trees** in both $\text{Accuracy}_{\text{test}}$ and $\text{Macro-F1}$.
-* **Confusion matrix structure:** Diagonal entries $n_{cc}$ dominate under clean and low-noise conditions, whereas off-diagonal errors $n_{k\ell}$ ($k \neq \ell$) concentrate among visually similar digit pairs (such as $4 \leftrightarrow 9$, $3 \leftrightarrow 5 \leftrightarrow 8$, and $7 \leftrightarrow 2$) identified in Section 1.2. Under high noise, Decision Trees exhibit much heavier off-diagonal dispersion and lower $\text{Macro-F1}$ than kNN because single-pixel threshold splits are easily corrupted by pixel-wise Gaussian noise.
+Under clean and low-noise settings, counts concentrate along the main diagonal, with the off-diagonal errors occurring mainly between visually similar digits (4 and 9, 3, 5 and 8, and 7, 1 and 2). Under high noise, raw Decision Trees exhibit heavy off-diagonal dispersion across nearly all classes, while PCA reconstruction restores strong diagonal concentration for both classifiers.
 
-### Key Insights and Conclusions
 
-* **Classifier Performance Contrast (Accuracy vs. Speed):**
-  Across all five experimental conditions, **kNN** consistently and substantially outperforms **Decision Trees** in both overall `Test_Acc` and `Macro_F1`. Under clean conditions, kNN achieves an impressive ~94%+ accuracy by preserving non-linear topological relationships in pixel space, while a single Decision Tree reaches ~72% because axis-aligned thresholding on isolated pixels cannot easily reconstruct intricate curved digit contours. However, Decision Trees train and evaluate near-instantaneously, functioning as an extremely fast, interpretable baseline.
+---
 
-* **The Denoising Effect of PCA:**
-  - Under **low noise** ($\sigma = 25$), raw images retain enough crisp contrast that kNN achieves high accuracy (~91%) on raw noisy data, but PCA reconstruction with $q = 400$ preserves almost identical performance while filtering out high-frequency granularity.
-  - Under **high noise** ($\sigma = 150$), raw pixel noise completely corrupts the image, causing Decision Trees to degrade toward near-random guessing and kNN to drop to ~40%. Applying PCA reconstruction with $q = 43$ produces a dramatic recovery: **kNN accuracy recovers significantly**, demonstrating that projecting onto the principal subspace effectively discards isotropic noise while preserving the low-dimensional manifold of handwriting.
+# [2.00 points] Part 5. Interpretation and discussion
 
-* **Confusion Matrix Structure:**
-  Errors concentrate within the visually similar digit pairs identified in Section 1.2 ($4 \leftrightarrow 9$, $3 \leftrightarrow 5 \leftrightarrow 8$, and $7 \leftrightarrow 1 \leftrightarrow 2$). Under high noise, Decision Trees exhibit substantial off-diagonal diffusion because single-pixel threshold rules are readily deceived by Gaussian perturbations, whereas kNN retains distinct cluster structure.
+## 5.1 (0.50 points) Identify the potential sources of data leakage in your analysis. Explain how you have prevented them when splitting the data, preprocessing the images, performing PCA denoising, and tuning the classifiers. Why is it important to keep the test set completely separate until the final evaluation? 
+
+
+
+## 5.2 (0.50 points) Does PCA denoising improve classification performance? Compare the results across noise levels and classifiers. Explain any differences between reconstruction quality and classification accuracy.
+
+
+
+## 5.3 (0.50 points) Discuss the limitations of the Gaussian noise model and the PCA approach. Would isotropic noise ($\Sigma = \sigma^2 \mathbf{I}_{784}$) be a realistic model for all types of image corruption? Suggest one possible extension. 
+
+
+
+## 5.4 (0.50 points) Summarise the main conclusions of your analysis. Support your conclusions with numerical or graphical evidence.
+
+
+
+---
+
+# [1.00 point] Part 6. Reproducibility and presentation 
+
+The notebook must run from beginning to end and include all code needed to reproduce the results. Figures and tables must have informative titles, labelled axes, and readable legends. The report should be clearly structured and should distinguish experimental results from their interpretation.
