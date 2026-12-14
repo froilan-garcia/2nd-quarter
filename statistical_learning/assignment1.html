@@ -1110,12 +1110,6 @@ images (<span class="math inline">\(\mathbf{X}_\text{val}^*\)</span>),
 which is defined as <span class="math display">\[\text{MSE}_\text{noisy}
 = \frac{1}{n_\text{val} \cdot 784} \sum_{i=1}^{n_\text{val}}
 \sum_{j=1}^{784} \left (x_{ij} - x^*_{ij} \right)^2. \]</span></p>
-<p>To evaluate if PCA denoises the images, we compute also the MSE
-between the clean images (<span class="math inline">\(\mathbf{X}_\text{val}\)</span>) and the noisy
-images (<span class="math inline">\(\mathbf{X}_\text{val}^*\)</span>),
-which is defined as <span class="math display">\[\text{MSE}_\text{noisy}
-= \frac{1}{n_\text{val} \cdot 784} \sum_{i=1}^{n_\text{val}}
-\sum_{j=1}^{784} \left (x_{ij} - x^*_{ij} \right)^2. \]</span></p>
 <pre class="r"><code>#MSE between clean and reconstructed images
 mse = function(X_clean, X_approx) {
   squa_diff = (as.matrix(X_clean)-as.matrix(X_approx))^2
