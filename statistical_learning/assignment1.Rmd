@@ -80,7 +80,7 @@ We chose these proportions for three reasons. First, the training set has about 
 
 Each observation $i$ is stored as a row $\underline{x}_i^T = (x_{i1}, \ x_{i2}, \ ..., \ x_{ip})$ of the data matrix $\mathbf{X} \in \mathbb{R}^{n \times p}$, where $p=784$. However, each digit is a $28\times28$ pizel intensity matrix $\mathbf{M}_i \in \mathbb{R}^{28\times28}$ formed by stacking its 28 rows one after another.
 
-```{r}
+```{r fig-digits}
 # filter observations by class (k in {0,...9}) using train set only
 set.seed(1006016719)
 m = 5 # number of representative images per class
@@ -261,7 +261,7 @@ data.frame(
 
 ## 2.3 (0.25 points) Display clean and noisy examples for each noise level. Discuss the visual effect of increasing $\sigma$.
 
-```{r}
+```{r fig-noise}
 # function to render a single 28x28 image vector in [0, 255]
 aux = function(pixel_vec, col_title = NULL, row_label = NULL) {
   img_mat  = matrix(as.numeric(pixel_vec), nrow = 28, ncol = 28, byrow = TRUE)
@@ -366,7 +366,7 @@ percentages = c(0.8, 0.9 , 0.95)
 q_needed = vapply(percentages, function(tau) which(cpve>=tau)[1], numeric(1))
 c("80%" = q_needed[1], "90%" = q_needed[2], "95%" = q_needed[3])
 ```
-```{r}
+```{r fig-cpve}
 cols = c("blue", "purple", "red")
 plot(seq_along(cpve), cpve,
      type = "l", lwd = 2, col = "black",
@@ -401,7 +401,7 @@ round(100*cpve[c(10, 400)], 1)
 
 To reconstruct images using different values of $q$ we need to center $\mathbf{x}^*$ using the training mean first: $$\tilde{\mathbf{x}}^* = \mathbf{x}^* - \mathbf{\mu}, $$ then project it onto the $q$-dimensional principal subspace $$ \mathbf{z}^*_q = \mathbf{P}^\top_q (\mathbf{x}^* - \mathbf{\mu}) $$ and restore the training mean: $$ \hat{\mathbf{x}}^*_{(q)} = \mathbf{\mu} + \mathbf{P}_q \mathbf{z}_q^* $$ and clip the result to $[0, 255]$.
 
-```{r}
+```{r fig-recon}
 # reconstruction function
 # x_hat = mu + P_q %*% t(P_q) %*% (x* - mu)
 reconstruct_pca = function(X_noisy, pca_model, q) {
@@ -466,8 +466,6 @@ After fitting a model, we can evaluate its reconstruction quality across the val
 
 To evaluate if PCA denoises the images, we compute also the MSE between the clean images ($\mathbf{X}_\text{val}$) and the noisy images ($\mathbf{X}_\text{val}^*$), which is defined as $$\text{MSE}_\text{noisy} = \frac{1}{n_\text{val} \cdot 784} \sum_{i=1}^{n_\text{val}} \sum_{j=1}^{784} \left (x_{ij} - x^*_{ij} \right)^2. $$
 
-To evaluate if PCA denoises the images, we compute also the MSE between the clean images ($\mathbf{X}_\text{val}$) and the noisy images ($\mathbf{X}_\text{val}^*$), which is defined as $$\text{MSE}_\text{noisy} = \frac{1}{n_\text{val} \cdot 784} \sum_{i=1}^{n_\text{val}} \sum_{j=1}^{784} \left (x_{ij} - x^*_{ij} \right)^2. $$
-
 ```{r}
 #MSE between clean and reconstructed images
 mse = function(X_clean, X_approx) {
@@ -488,7 +486,7 @@ for (level in names(x_val_noisy)) {
 print(df)
 ```
 
-```{r}
+```{r fig-mse}
 par(mfrow = c(1,3))
 for (level in names(x_val_noisy)) {
   sub = df[df$noise == level, ]
