@@ -798,15 +798,30 @@ for (key in names(test_outputs)) {
 
 ```{r}
 # number of test predictions per class under high noise (kNN)
-rbind(noisy_high = colSums(test_outputs$noisy_high_kNN$conf_mat),
-      pca_high = colSums(test_outputs$pca_high_kNN$conf_mat))
+num_pred_high = data.frame(
+  Model = c("Noisy (high) kNN", "PCA (high) kNN"),
+  rbind(
+    colSums(test_outputs$noisy_high_kNN$conf_mat),
+    colSums(test_outputs$pca_high_kNN$conf_mat)
+  ),
+  check.names = FALSE
+)
+print(num_pred_high, row.names = FALSE)
 
 # recall per digit class under high noise
 recall_class = function(cm) round(diag(cm) / rowSums(cm), 3)
-rbind(noisy_high_kNN = recall_class(test_outputs$noisy_high_kNN$conf_mat),
-      pca_high_kNN = recall_class(test_outputs$pca_high_kNN$conf_mat),
-      noisy_high_DT = recall_class(test_outputs$noisy_high_DT$conf_mat),
-      pca_high_DT = recall_class(test_outputs$pca_high_DT$conf_mat))
+recall_high = data.frame(
+  Model = c("Noisy (high) kNN", "PCA (high) kNN", "Noisy (high) DT", "PCA (high) DT"),
+  rbind(
+    recall_class(test_outputs$noisy_high_kNN$conf_mat),
+    recall_class(test_outputs$pca_high_kNN$conf_mat),
+    recall_class(test_outputs$noisy_high_DT$conf_mat),
+    recall_class(test_outputs$pca_high_DT$conf_mat)
+  ),
+  check.names = FALSE
+)
+print(recall_high, row.names = FALSE)
+
 ```
 
 Because the 10 digit classes are balanced, Accuracy$_\text{test}$ and Macro-Recall are nearly identical across every run, but Macro-F1 also penalizes classes with low precision. Across all conditions, **kNN** consistently outperforms **Decision Trees** in both Accuracy$_\text{test}$ and Macro-F1. On clean images, kNN reaches 93.6% accuracy (Macro-F1 = 0.936) and the tree 79.4% (Macro-F1 = 0.791), because axis-aligned thresholds on individual pixels cannot easily describe curved digit strokes.
