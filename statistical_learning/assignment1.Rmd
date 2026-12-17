@@ -63,7 +63,7 @@ Some significant observations about this dataset are that the length of `y_MNIST
 
 Moreover, pixel values are integers, and the data are very sparse: about 81% of all pixel values are 0 (black background), and 67 of the 784 pixels are always 0 in the whole dataset (image borders). These pixels carry no information, which already suggests that the effective dimension of the data is much lower than 784 (see Part 3).
 
-Now, we split the dataset into training, validation and test sets using a **10%  10%  80%** partition:
+Now, we split the dataset into training, validation and test sets using a **10%  10%  80%** partition, since we have a large dataset:
 ```{r}
 set.seed(100601719)
 n = nrow(x_MNIST)
@@ -88,6 +88,8 @@ c(train = length(y_train), val = length(y_val), test = length(y_test))
 This split results in $n_\text{train} = 6,000$ training observations, $n_\text{val} = 6,000$ validation observations and $n_\text{test} = 48,000$ test observations. Since the dataset is large, we use a single validation set for hyperparameter tuning instead of K-fold cross-validation, which would be much more expensive.
 
 We chose these proportions for three reasons. First, the training set has about 600 images per digit (we check it in abit), which is enough for non-parametric classifiers such as kNN and decision trees. It also keeps the computational cost low, since kNN must compute the distance from each new image to every training image. Moreover, the observation-to-feature ratio is $n_\text{train}/p = 6000/784 \approx 7.65$: we have many more observations than variables, so the $784 \times 784$ sample covariance matrix used by PCA can be estimated reliably from the training set alone. Second, 6,000 validation images ($\approx$ 600 per digit) give a stable choice of hyperparameters. Finally, 48,000 test images give a very precise estimate of the final performance: for an accuracy around 0.9, its standard error is $\sqrt{0.9 \cdot 0.1 / 48000} \approx 0.0014$.
+
+<!-- And some of these reasons were obvious after trying at first a partition of the dataset into 70% training, 15% validation, and 15% test, which proved very computationally expensive. (include as a final sentence?) -->
 
 
 ## 1.2 (0.25 points) Display representative images from the dataset by reshaping their vector representations into their original 28 × 28 pixel structure. Briefly explain the relationship between the vector and image representations. Comment on the within-class variability and any similarities between different digit classes.
@@ -235,12 +237,14 @@ $\boldsymbol{\Sigma} = \sigma^2 \mathbf{I}_{784}$ implies that every diagonal en
 
 It also implies that all of the off-diagonal entries are zero, $\sigma_{jk} = \text{Cov}(\varepsilon_{ij}, \varepsilon_{ik}) = 0$ for $j \neq k$. In general, zero covariance does not imply independence, but it does for jointly normal variables; hence $\varepsilon_{ij} \perp \varepsilon_{ik}$: the noise at one pixel gives no information about the noise at its neighbours. This is why it looks like it has grains rather than smooth blotches.
 
-One last implication regarding the assumption made for $\boldsymbol{\Sigma} = \sigma^2 \mathbf{I}_{784}$ is that all of the eigenvalues of $\boldsymbol{\Sigma}$ are equal, $\lambda_j = \sigma^2$ for $j = 1, ..., 784$, <!-- so the variance along the directions defined by the eigenvectors is exactly the same and there are no preferred principal directions. --> so the constant-density contours $\|\underline{\varepsilon}\|^2 = c\,\sigma^2$ are hyperspheres instead of general ellipsoids. The noise spreads its variance equally over all 784 directions. <!-- decidir cual de las dos cosas poner (solo una de ellas) --> 
+One last implication regarding the assumption made for $\boldsymbol{\Sigma} = \sigma^2 \mathbf{I}_{784}$ is that all of the eigenvalues of $\boldsymbol{\Sigma}$ are equal, $\lambda_j = \sigma^2$ for $j = 1, ..., 784$, so the variance along the directions defined by the eigenvectors is exactly the same and there are no preferred principal directions (geometrically, the constant-density contours $\|\underline{\varepsilon}\|^2 = c\,\sigma^2$ are hyperspheres instead of ellipsoids). The noise spreads its variance equally over all 784 directions.
 
 The last point is the key to Part 3. The digit images concentrate most of their variance in a few directions, the first principal components, while the isotropic noise adds only $\sigma^2$ to each direction. Projecting onto the first $q$ components keeps most of the signal and only a fraction $q/784$ of the noise variance.
 
 
 ## 2.2 (0.75 points) Generate noisy versions of the images for three values of $\sigma$. Use independent noise realizations across observations and data splits. Explain how pixel values are handled if adding noise produces values outside the valid image range. State how you ensure reproducibility.
+
+For a data matrix $\mathbf{X} \in \mathbb{R}^{n \times 784}$ containing $n$ images and $p = 784$ pixels, we want to construct a noise matrix $\mathbf{E} \in \mathbb{R}^{n \times 784}$ whose $i$-th row $\underline{\varepsilon}_i^\top$ is an independent realization of $\mathcal{N}_{784}(\underline{0}, \sigma^2 \mathbf{I}_{784})$: $$\mathbf{X}_\text{raw}^* = \mathbf{X} + \mathbf{E}, \qquad \text{where } \underline{\varepsilon}_i \sim \mathcal{N}_{784}(\underline{0}, \sigma^2 \mathbf{I}_{784}), \quad i = 1, ..., n.$$ 
 
 ```{r}
 library(MASS)
@@ -278,15 +282,14 @@ But clipping has a side effect: the noise actually added to the images is no lon
 
 ```{r}
 # effective noise after clipping (training set)
-data.frame(
+noise_after = data.frame(
   sigma = sigma_values,
   mean_noise = round(sapply(x_train_noisy, function(Xn) mean(Xn - x_train)), 2),
   sd_noise = round(sapply(x_train_noisy, function(Xn) sd(Xn - x_train)), 2),
   mean_background = round(sapply(x_train_noisy, function(Xn) mean(Xn[x_train == 0])), 2)
 )
+print(noise_after, row.names = FALSE)
 ```
-
-<!-- > (for the report) For a data matrix $\mathbf{X} \in \mathbb{R}^{n \times 784}$ containing $n$ images and $p = 784$ pixels, we want to construct a noise matrix $\mathbf{E} \in \mathbb{R}^{n \times 784}$ whose $i$-th row $\underline{\varepsilon}_i^\top$ is an independent realization of $\mathcal{N}_{784}(\underline{0}, \sigma^2 \mathbf{I}_{784})$: $$\mathbf{X}_\text{raw}^* = \mathbf{X} + \mathbf{E}, \qquad \text{where } \underline{\varepsilon}_i \sim \mathcal{N}_{784}(\underline{0}, \sigma^2 \mathbf{I}_{784}), \quad i = 1, ..., n.$$ --> 
 
 
 ## 2.3 (0.25 points) Display clean and noisy examples for each noise level. Discuss the visual effect of increasing $\sigma$.
@@ -600,11 +603,7 @@ The main modelling choices and the hyperparameters are:
 
 ## 4.2 (1.00 point) Train and evaluate the classifiers under the following conditions: clean images, noisy images, PCA-reconstructed images. Use at least the low and high noise settings. Clearly describe how the training, validation and test data are processed in each experiment.
 
-<!-- Across all experiments, we use the same train/validation/test partition. Initially, we partitioned the 60,000 MNIST observations into 70% training ($n_\text{train} = 42,000$), 15% validation ($n_\text{val} = 9,000$), and 15% test ($n_\text{test} = 9,000$) sets. At first, we tried to tune both classifiers across all three noise levels using denser hyperparameter grids; however, this was very computationally expensive. 
-
-For large datasets, adopting a 10/10/80 split across the entire study with a single validation set and $3$ representative hyperparameter configurations per classifier solves this bottleneck: with 6,000 training observations ($\approx 600$ per digit class) we can capture nonlinear digit geometry, 6,000 validation images provide low-variance hyperparameter tuning without the overhead of $K$-fold cross-validation, and 48,000 test images yield highly precise out-of-sample error estimates.-->
-
-Across all experiments, we use the same train/validation/test partition. We use the 10/10/80 split from Section 1.1 and a small hyperparameter grid for each classifier: $k \in \{1, 5, 9, 13, 17\}$ for kNN and five tree configurations, from a fully grown tree to a strongly constrained one.
+Across all experiments, we use the same train/validation/test partition. We use the 10/10/80 split we already calculated and a small hyperparameter grid for each classifier: $k \in \{1, 5, 9, 13, 17\}$ for kNN and five tree configurations, from a fully grown tree to a strongly constrained one.
 
 As we already said, we do not need to standardize because all of the pixel intensities belong to the same interval $[0, 255]$ and the clean border pixels have zero variance. We evaluate the classifiers under five experimental conditions:
 
