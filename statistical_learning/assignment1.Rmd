@@ -1,8 +1,12 @@
 ---
-title: "Assignment1"
+title: "Assignment 1: Image Denoising and Classification"
 author: "Miguel García García, Diego Froilán García Campos"
 date: "2026-11-29"
-output: html_document
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+    number_sections: false
 ---
 
 # Introduction
@@ -24,23 +28,33 @@ Throughout the analysis, every transformation is fitted on the training set only
 load("MNIST.RData")
 
 # first, we check if there are NA values
-sum(is.na(x_MNIST))
-sum(is.na(y_MNIST))
+cat("Number of missing values in X : ", sum(is.na(x_MNIST)))
+cat("\nNumber of missing values in y : ", sum(is.na(y_MNIST)))
 
-# dimensions and values of x_MNIST and y_MNIST in the dataset
-print("x_MNIST")
-dim(x_MNIST); min(x_MNIST); max(x_MNIST)
-print("y_MNIST")
-length(y_MNIST); min(y_MNIST); max(y_MNIST)
-
-# pixel values are integers?
-all(x_MNIST == round(x_MNIST))
-
-# percentage of zero pixels (background)
-mean(x_MNIST == 0) * 100
-
-# number of constant pixels (always 0)
-sum(apply(x_MNIST, 2, sd) == 0)
+# summary of the characteristics
+dataset_summary <- data.frame(
+  Characteristic = c(
+    "observations (n)",
+    "variables (p)",
+    "image dimensions",
+    "pixel intensity range",
+    "all pixel values are integers?",
+    "digit classes (y)",
+    "percentage of zero pixels (background)",
+    "constant pixels (always 0)"
+  ),
+  Value = c(
+    nrow(x_MNIST),
+    ncol(x_MNIST),
+    "28 x 28",
+    paste0("[", min(x_MNIST), ", ", max(x_MNIST), "]"),
+    ifelse(all(x_MNIST == round(x_MNIST)), "Yes", "No"),
+    paste0(length(unique(y_MNIST)), " (", min(y_MNIST), "–", max(y_MNIST), ")"),
+    sprintf("%.2f%%", mean(x_MNIST == 0) * 100),
+    sum(apply(x_MNIST, 2, sd) == 0)
+  )
+)
+dataset_summary
 ```
 According to this dataset, $\mathbf{X} \in \mathbb{R}^{n \times p}$ (`x_MNIST`) is a data matrix containing 60,000 observations ($n$) and 784 variables ($p$). Since we defined a random vector as $$\underline{X} = \begin{pmatrix} X_1 \\ X_2 \\ ... \\ X_p \end{pmatrix} \in \mathbb{R}^p;$$ in our dataset, for $i=1,...,n$, $\underline{X}_i$ is a random vector associated to the i-th observation ($\in \mathbb{R}^{784}$) and $\underline{x}_i = (x_{i1}, \ x_{i2}, \ ..., \ x_{ip})^T$ is its realization once it was observed. As for `y_MNIST`, it is the response vector, where $y_i \in \{0, 1, ..., 9\}$ (there are 10 classes). 
 
@@ -189,22 +203,22 @@ $\underline{x}_i$ is the signal and $\underline{\varepsilon}_i$ is the noise. We
 
 
 
-## 2.1 (0.50 points) Explain the distribution of the noise vector and the role of the covariance matrix $\Sigma$. In particular, explain what the assumption $\mathbf{\Sigma} = \sigma^2 \mathbf{I}_{784}$ implies about the noise affecting different pixels.
+## 2.1 (0.50 points) Explain the distribution of the noise vector and the role of the covariance matrix $\Sigma$. In particular, explain what the assumption $\boldsymbol{\Sigma} = \sigma^2 \mathbf{I}_{784}$ implies about the noise affecting different pixels.
 
-The noise vector $\underline{\varepsilon}_i$ follows a 784-dimensional multivariate normal distribution $\mathcal{N}_{784}(\underline{\mu}, \mathbf{\Sigma})$ with mean vector $\underline{\mu} = \underline{0} \in \mathbb{R}^{784}$ and covariance matrix $\mathbf{\Sigma} = \sigma^2 \mathbf{I}_{784} \in \mathbb{R}^{784 \times 784}$. Since every marginal of a multivariate normal is also normal, each pixel perturbation follows a univariate normal distribution: $$ \varepsilon_{ij} \sim \mathcal{N} (0, \sigma^2), \qquad (j = 1, ..., 784). $$
+The noise vector $\underline{\varepsilon}_i$ follows a 784-dimensional multivariate normal distribution $\mathcal{N}_{784}(\underline{\mu}, \boldsymbol{\Sigma})$ with mean vector $\underline{\mu} = \underline{0} \in \mathbb{R}^{784}$ and covariance matrix $\boldsymbol{\Sigma} = \sigma^2 \mathbf{I}_{784} \in \mathbb{R}^{784 \times 784}$. Since every marginal of a multivariate normal is also normal, each pixel perturbation follows a univariate normal distribution: $$ \varepsilon_{ij} \sim \mathcal{N} (0, \sigma^2), \qquad (j = 1, ..., 784). $$
 
 
-Therefore, approximately 95.4% of perturbations falls within $[-2\sigma, +2\sigma]$. Also, $|\mathbf{\Sigma}| = (\sigma^2)^{784}=\sigma^{1568}$ and $\mathbf{\Sigma}^{-1} = \frac{1}{\sigma^2} \mathbf{I}_{784}$.
+Therefore, approximately 95.4% of perturbations falls within $[-2\sigma, +2\sigma]$. Also, $|\boldsymbol{\Sigma}| = (\sigma^2)^{784}=\sigma^{1568}$ and $\boldsymbol{\Sigma}^{-1} = \frac{1}{\sigma^2} \mathbf{I}_{784}$.
 
-The probability density function is $$ f(\underline{\varepsilon}) = \frac{1}{(2\pi)^{p/2} |\mathbf{\Sigma}|^{1/2}} \exp{ \left( - \frac{1}{2} (\underline{\varepsilon} - \underline{\mu})^\top \mathbf{\Sigma}^{-1} (\underline{\varepsilon} - \underline{\mu}) \right)} =  \frac{1}{(2\pi\sigma^2)^{392}} \exp{ \left( - \frac{\| \underline{\varepsilon} \|^2}{2\sigma^2} \right)}. $$
+The probability density function is $$ f(\underline{\varepsilon}) = \frac{1}{(2\pi)^{p/2} |\boldsymbol{\Sigma}|^{1/2}} \exp{ \left( - \frac{1}{2} (\underline{\varepsilon} - \underline{\mu})^\top \boldsymbol{\Sigma}^{-1} (\underline{\varepsilon} - \underline{\mu}) \right)} =  \frac{1}{(2\pi\sigma^2)^{392}} \exp{ \left( - \frac{\| \underline{\varepsilon} \|^2}{2\sigma^2} \right)}. $$
 
-As for the covariance matrix $\mathbf{\Sigma}$, its diagonal entries determine the variance of the noise  at each pixel ($\sigma_{jj}=\text{Var}(\varepsilon_{ij})$) and its off-diagonal entries show the linear dependence between noise at different pixels $j$ and $k$ ($\sigma_{jk} = \text{Cov}(\varepsilon_{ij}, \varepsilon_{ik})$, with $j\neq k$). Geometrically, $\mathbf{\Sigma}$ determines the orientation and axis lengths of the constant density ellipsoids $\underline{\varepsilon}^\top \mathbf{\Sigma}^{-1} \underline{\varepsilon} = c$.
+As for the covariance matrix $\boldsymbol{\Sigma}$, its diagonal entries determine the variance of the noise  at each pixel ($\sigma_{jj}=\text{Var}(\varepsilon_{ij})$) and its off-diagonal entries show the linear dependence between noise at different pixels $j$ and $k$ ($\sigma_{jk} = \text{Cov}(\varepsilon_{ij}, \varepsilon_{ik})$, with $j\neq k$). Geometrically, $\boldsymbol{\Sigma}$ determines the orientation and axis lengths of the constant density ellipsoids $\underline{\varepsilon}^\top \boldsymbol{\Sigma}^{-1} \underline{\varepsilon} = c$.
 
-$\mathbf{\Sigma} = \sigma^2 \mathbf{I}_{784}$ implies that every diagonal entry is $\sigma_{jj} = \sigma^2$, so all pixels receive noise of the same variance, regardless of their position in the image (centre or border) or of their content (background or stroke). 
+$\boldsymbol{\Sigma} = \sigma^2 \mathbf{I}_{784}$ implies that every diagonal entry is $\sigma_{jj} = \sigma^2$, so all pixels receive noise of the same variance, regardless of their position in the image (centre or border) or of their content (background or stroke). 
 
 It also implies that all of the off-diagonal entries are zero, $\sigma_{jk} = \text{Cov}(\varepsilon_{ij}, \varepsilon_{ik}) = 0$ for $j \neq k$. In general, zero covariance does not imply independence, but it does for jointly normal variables; hence $\varepsilon_{ij} \perp \varepsilon_{ik}$: the noise at one pixel gives no information about the noise at its neighbours. This is why it looks like it has grains rather than smooth blotches.
 
-One last implication regarding the assumption made for $\mathbf{\Sigma} = \sigma^2 \mathbf{I}_{784}$ is that all of the eigenvalues of $\mathbf{\Sigma}$ are equal, $\lambda_j = \sigma^2$ for $j = 1, ..., 784$, <!-- so the variance along the directions defined by the eigenvectors is exactly the same and there are no preferred principal directions. --> so the constant-density contours $\|\underline{\varepsilon}\|^2 = c\,\sigma^2$ are hyperspheres instead of general ellipsoids. The noise spreads its variance equally over all 784 directions. <!-- decidir cual de las dos cosas poner (solo una de ellas) --> 
+One last implication regarding the assumption made for $\boldsymbol{\Sigma} = \sigma^2 \mathbf{I}_{784}$ is that all of the eigenvalues of $\boldsymbol{\Sigma}$ are equal, $\lambda_j = \sigma^2$ for $j = 1, ..., 784$, <!-- so the variance along the directions defined by the eigenvectors is exactly the same and there are no preferred principal directions. --> so the constant-density contours $\|\underline{\varepsilon}\|^2 = c\,\sigma^2$ are hyperspheres instead of general ellipsoids. The noise spreads its variance equally over all 784 directions. <!-- decidir cual de las dos cosas poner (solo una de ellas) --> 
 
 The last point is the key to Part 3. The digit images concentrate most of their variance in a few directions, the first principal components, while the isotropic noise adds only $\sigma^2$ to each direction. Projecting onto the first $q$ components keeps most of the signal and only a fraction $q/784$ of the noise variance.
 
@@ -329,18 +343,18 @@ par(mfrow = c(1, 1))
 ```
 When we observe the figure taht plots the same observations $\underline{x}_i$ for digits 1, 4, 7, 8, and 9 across $\sigma \in \{0, 25, 75, 150\}$, we can see that in the clean images (the ones with $\sigma=0$), the digits are well-defined and that their intensity ($x_{ij} \gg 0$) is well-contrasted against a uniform black background ($x_{ij} = 0$). As $\sigma$ increases, the noise we were requested to add begins to brighten the background pixels and to mask the strokes of the digits, and this makes it difficult to distinguish between the lines and the background.
 
-For the low noise level, we can see how there is a light granulation across the black background, which is spread uniformly over the whole background, as expected from $\mathbf{\Sigma} = \sigma^2\mathbf{I}_{784}$; however, every digit is clearly identifiable. For the medium noise level, we chose a $\sigma$ comparable to the standard deviation of the clean pixels, so we start to have a greater granulation of the black background; however, the digits are still recognizable. Finally, for the high noise level, the noise dominates the original pixel intensities and makes the high-intensity noisy pixels cover the whole grid; despite we can still recognize the digits (we already know what to search from previous noise levels), an observer that watches only this five grids may not recognize the digits that were visually similar (like the 1 and the 7 or the 4 and the 9).
+For the low noise level, we can see how there is a light granulation across the black background, which is spread uniformly over the whole background, as expected from $\boldsymbol{\Sigma} = \sigma^2\mathbf{I}_{784}$; however, every digit is clearly identifiable. For the medium noise level, we chose a $\sigma$ comparable to the standard deviation of the clean pixels, so we start to have a greater granulation of the black background; however, the digits are still recognizable. Finally, for the high noise level, the noise dominates the original pixel intensities and makes the high-intensity noisy pixels cover the whole grid; despite we can still recognize the digits (we already know what to search from previous noise levels), an observer that watches only this five grids may not recognize the digits that were visually similar (like the 1 and the 7 or the 4 and the 9).
 
 If we now focus on the second figures, where we plotted the distribution of pixel intensities across each noise levels, we can see how the clean images present a bimodal distribution concentrated at $0$ (black background) and at $\approx 255$ (the brighter zones modelling the digit). As $\sigma$ increases, the distribution spreads across the interior of the pixel intensities range while the boundary imposed by $x_{ij}^* = \min(\max(x_{ij} + \varepsilon_{ij}, 0), 255)$ keeps a large proportion of the probability at 0 in all regimes and causes a pronounced accumulation at 255 in the high noise regime.
 
-The assumption that $\mathbf{\Sigma} = \sigma^2 \mathbf{I}_{784}$ implies that the corruption appears as independent and pixel-by-pixel granular noise rather than smooth blurs.
+The assumption that $\boldsymbol{\Sigma} = \sigma^2 \mathbf{I}_{784}$ implies that the corruption appears as independent and pixel-by-pixel granular noise rather than smooth blurs.
 
 
 ---
 
 # [2.50 points] Part 3. PCA for dimensionality reduction and denoising
 
-Apply PCA to the training images and investigate whether PCA can recover useful structure from noisy observations. For a centred observation $x^∗$, PCA reconstruction using the first $q$ principal components is $$\hat{x}^*_{(q)} = \mathbf{\mu} + \mathbf{P}_q \mathbf{P}_q^\top (\mathbf{x}^*-\mathbf{\mu})$$, where $\mathbf{\mu}$ is the training mean and $\mathbf{P}_q$ contains the first $q$ eigenvectors.
+Apply PCA to the training images and investigate whether PCA can recover useful structure from noisy observations. For a centred observation $x^∗$, PCA reconstruction using the first $q$ principal components is $$\hat{x}^*_{(q)} = \boldsymbol{\mu} + \mathbf{P}_q \mathbf{P}_q^\top (\mathbf{x}^*-\boldsymbol{\mu}),$$ where $\boldsymbol{\mu}$ is the training mean and $\mathbf{P}_q$ contains the first $q$ eigenvectors.
 
 ## 3.1 (0.75 points) Fit PCA to the training data. Plot the cumulative proportion of variance explained and determine how many components are needed to explain 80%, 90%, and 95% of the variance.
 
@@ -389,7 +403,7 @@ To explain 80%, 90% and 95% of the variance, we need 43, 86 and 150 components r
 
 ## 3.2 (0.75 points) For each noise level, reconstruct images using different values of q. Include values motivated by the explained-variance analysis and compare the resulting images visually with the clean images.
 
-To reconstruct images using different values of $q$, we will use the validation set; if we were to use the test set, we would be introducing a selection bias. Also, we can apply the PCA parameters from before ($\mathbf{\mu}$ and $\mathbf{P}_q$) to the validation sets for each noise level without refitting PCA and have zero data leakage (we never used this set to estimate the PCA parameters).
+To reconstruct images using different values of $q$, we will use the validation set; if we were to use the test set, we would be introducing a selection bias. Also, we can apply the PCA parameters from before ($\boldsymbol{\mu}$ and $\mathbf{P}_q$) to the validation sets for each noise level without refitting PCA and have zero data leakage (we never used this set to estimate the PCA parameters).
 
 To include values motivated by the explained-variance analysis we used the thresholds for 80%, 90% and 95% of cumulative proportion of variance explained to build a 5-point grid together with a small $q = 10$ (48.6% of the variance) and a large $q = 400$ (99.6%)
 ```{r}
@@ -397,7 +411,7 @@ To include values motivated by the explained-variance analysis we used the thres
 round(100*cpve[c(10, 400)], 1)
 ```
 
-To reconstruct images using different values of $q$ we need to center $\mathbf{x}^*$ using the training mean first: $$\tilde{\mathbf{x}}^* = \mathbf{x}^* - \mathbf{\mu}, $$ then project it onto the $q$-dimensional principal subspace $$ \mathbf{z}^*_q = \mathbf{P}^\top_q (\mathbf{x}^* - \mathbf{\mu}) $$ and restore the training mean: $$ \hat{\mathbf{x}}^*_{(q)} = \mathbf{\mu} + \mathbf{P}_q \mathbf{z}_q^* $$ and clip the result to $[0, 255]$.
+To reconstruct images using different values of $q$ we need to center $\mathbf{x}^*$ using the training mean first: $$\tilde{\mathbf{x}}^* = \mathbf{x}^* - \boldsymbol{\mu}, $$ then project it onto the $q$-dimensional principal subspace $$ \mathbf{z}^*_q = \mathbf{P}^\top_q (\mathbf{x}^* - \boldsymbol{\mu}) $$ and restore the training mean: $$ \hat{\mathbf{x}}^*_{(q)} = \boldsymbol{\mu} + \mathbf{P}_q \mathbf{z}_q^* $$ and clip the result to $[0, 255]$.
 
 ```{r}
 # reconstruction function
@@ -431,6 +445,7 @@ for (level in noise_levels) {
   #4x7 grid (Clean + Noisy + 5 values of q)
   par(mfrow = c(length(sample_idx), length(q_grid) + 2), mar = c(0.3, 0.3, 2.6, 0.3), oma = c(0, 0, 2.4, 0))
   
+  mtext(paste("PCA Reconstruction (", level, "noise)"), outer = TRUE, line = 0.5, font = 2)
   for (r in seq_along(sample_idx)) {
     idx = sample_idx[r]
     #clean image
@@ -448,7 +463,7 @@ for (level in noise_levels) {
       rasterImage(as.raster(img_rec), 0, 0, 1, 1)
       if (r == 1) title(col_titles[c_idx])
     }
-    mtext(paste("PCA Reconstruction (", level, "noise)"), outer = TRUE, line = 0.5, font = 2)
+    #mtext(paste("PCA Reconstruction (", level, "noise)"), outer = TRUE, line = 0.5, font = 2)
   }
 }
 par(mfrow = c(1, 1))
@@ -798,7 +813,7 @@ Data leakage happens when information originated on the validation or test sets 
 
 * **Preprocessing:** the noise is generated independently for every split, so no noise instantiation is shared between training and test images. Clipping is a fixed rule with no estimated parameters, and we do not standardize.
 
-* **PCA denoising:** $\boldsymbol{\mu}$ and $\mathbf{P}_q$ are estimated only on the training set and applied to validation and test without refitting. The number of components $ q^*$ is chosen with the validation MSE, not with the test set.
+* **PCA denoising:** $\boldsymbol{\mu}$ and $\mathbf{P}_q$ are estimated only on the training set and applied to validation and test without refitting. The number of components $q^*$ is chosen with the validation MSE, not with the test set.
 
 * **Tuning:** $k$ and the tree configuration are selected with validation accuracy. The test set is used only once with the selected model.
 
