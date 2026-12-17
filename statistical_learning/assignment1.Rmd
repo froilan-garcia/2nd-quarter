@@ -16,8 +16,6 @@ This notebook studies how noise affects handwritten digit images and their class
 
 Throughout the analysis, every transformation is fitted on the training set only, the validation set is used for all choices ($q$, $k$ and the tree complexity), and the test set is used once for the final evaluation. Part 5 interprets the results and summarises the conclusions; the accompanying report develops the theoretical justifications.
 
-<!-- not so sure about this introduction --> 
-
 # [1.00 points] Part 1. Data exploration and preparation
 
 ## 1.1 (0.5 points) Load the MNIST dataset (MNIST.RData) and describe its main characteristics. Then, split the data into training, validation, and test sets. Choose appropriate proportions and justify your choice.
@@ -80,7 +78,7 @@ We chose these proportions for three reasons. First, the training set has about 
 
 Each observation $i$ is stored as a row $\underline{x}_i^T = (x_{i1}, \ x_{i2}, \ ..., \ x_{ip})$ of the data matrix $\mathbf{X} \in \mathbb{R}^{n \times p}$, where $p=784$. However, each digit is a $28\times28$ pizel intensity matrix $\mathbf{M}_i \in \mathbb{R}^{28\times28}$ formed by stacking its 28 rows one after another.
 
-```{r fig-digits}
+```{r}
 # filter observations by class (k in {0,...9}) using train set only
 set.seed(1006016719)
 m = 5 # number of representative images per class
@@ -261,7 +259,7 @@ data.frame(
 
 ## 2.3 (0.25 points) Display clean and noisy examples for each noise level. Discuss the visual effect of increasing $\sigma$.
 
-```{r fig-noise}
+```{r}
 # function to render a single 28x28 image vector in [0, 255]
 aux = function(pixel_vec, col_title = NULL, row_label = NULL) {
   img_mat  = matrix(as.numeric(pixel_vec), nrow = 28, ncol = 28, byrow = TRUE)
@@ -366,7 +364,7 @@ percentages = c(0.8, 0.9 , 0.95)
 q_needed = vapply(percentages, function(tau) which(cpve>=tau)[1], numeric(1))
 c("80%" = q_needed[1], "90%" = q_needed[2], "95%" = q_needed[3])
 ```
-```{r fig-cpve}
+```{r}
 cols = c("blue", "purple", "red")
 plot(seq_along(cpve), cpve,
      type = "l", lwd = 2, col = "black",
@@ -401,7 +399,7 @@ round(100*cpve[c(10, 400)], 1)
 
 To reconstruct images using different values of $q$ we need to center $\mathbf{x}^*$ using the training mean first: $$\tilde{\mathbf{x}}^* = \mathbf{x}^* - \mathbf{\mu}, $$ then project it onto the $q$-dimensional principal subspace $$ \mathbf{z}^*_q = \mathbf{P}^\top_q (\mathbf{x}^* - \mathbf{\mu}) $$ and restore the training mean: $$ \hat{\mathbf{x}}^*_{(q)} = \mathbf{\mu} + \mathbf{P}_q \mathbf{z}_q^* $$ and clip the result to $[0, 255]$.
 
-```{r fig-recon}
+```{r}
 # reconstruction function
 # x_hat = mu + P_q %*% t(P_q) %*% (x* - mu)
 reconstruct_pca = function(X_noisy, pca_model, q) {
@@ -486,7 +484,7 @@ for (level in names(x_val_noisy)) {
 print(df)
 ```
 
-```{r fig-mse}
+```{r}
 par(mfrow = c(1,3))
 for (level in names(x_val_noisy)) {
   sub = df[df$noise == level, ]
@@ -827,7 +825,7 @@ A possible extension is to use a general covariance matrix, for example $\Sigma_
 
 ## 5.4 (0.50 points) Summarise the main conclusions of your analysis. Support your conclusions with numerical or graphical evidence.
 
-```{r fig-accuracy}
+```{r}
 # test accuracy by experiment and classifier
 acc_mat = rbind(
   kNN = metrics_df$Test_Acc[metrics_df$Classifier == "kNN"],
@@ -851,7 +849,7 @@ box()
 
 **Final diagnostics.** Two checks support these conclusions. First, keeping component $k$ recovers $\lambda_k$ of signal variance but lets in $\sigma^2$ of noise variance, so it only pays off when $\lambda_k > \sigma^2$:
 
-```{r fig-eigen}
+```{r}
 # eigenvalues of the training PCA vs noise variance
 plot(eigenvalues[1:600], log = "y", type = "l",
      xlab = "Component k", ylab = "Eigenvalue (log scale)",
@@ -867,7 +865,7 @@ The counts (252, 75 and 30) decrease with the noise like the empirical optimum $
 
 Second, the validation curves of kNN show how noise changes the best $k$:
 
-```{r fig-knn-val}
+```{r}
 # validation accuracy of kNN as a function of k
 knn_val = val_results[val_results$Classifier == "kNN", ]
 exps = unique(knn_val$Experiment)
@@ -884,7 +882,7 @@ With clean or low-noise images, the best $k$ is 5 and accuracy decreases for lar
 
 ```{r, include = FALSE}
 # save results while developing (remove before the final knit)
-save(summary_df, val_results, test_outputs, metrics_df, file = "part4_results.RData")
+#save(summary_df, val_results, test_outputs, metrics_df, file = "part4_results.RData")
 ```
 
 
