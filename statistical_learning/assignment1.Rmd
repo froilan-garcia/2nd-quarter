@@ -89,7 +89,7 @@ This split results in $n_\text{train} = 6,000$ training observations, $n_\text{v
 
 We chose these proportions for three reasons. First, the training set has about 600 images per digit (we check it in abit), which is enough for non-parametric classifiers such as kNN and decision trees. It also keeps the computational cost low, since kNN must compute the distance from each new image to every training image. Moreover, the observation-to-feature ratio is $n_\text{train}/p = 6000/784 \approx 7.65$: we have many more observations than variables, so the $784 \times 784$ sample covariance matrix used by PCA can be estimated reliably from the training set alone. Second, 6,000 validation images ($\approx$ 600 per digit) give a stable choice of hyperparameters. Finally, 48,000 test images give a very precise estimate of the final performance: for an accuracy around 0.9, its standard error is $\sqrt{0.9 \cdot 0.1 / 48000} \approx 0.0014$.
 
-<!-- And some of these reasons were obvious after trying at first a partition of the dataset into 70% training, 15% validation, and 15% test, which proved very computationally expensive. (include as a final sentence?) -->
+Some of these reasons were obvious after trying at first a partition of the dataset into 70% training, 15% validation and 15% test, which proved very computationally expensive when we had to run kNN and Decision Trees.
 
 
 ## 1.2 (0.25 points) Display representative images from the dataset by reshaping their vector representations into their original 28 × 28 pixel structure. Briefly explain the relationship between the vector and image representations. Comment on the within-class variability and any similarities between different digit classes.
@@ -823,7 +823,7 @@ print(recall_high, row.names = FALSE)
 
 ```
 
-Because the 10 digit classes are balanced, Accuracy$_\text{test}$ and Macro-Recall are nearly identical across every run, but Macro-F1 also penalizes classes with low precision. Across all conditions, **kNN** consistently outperforms **Decision Trees** in both Accuracy$_\text{test}$ and Macro-F1. On clean images, kNN reaches 93.6% accuracy (Macro-F1 = 0.936) and the tree 79.4% (Macro-F1 = 0.791), because axis-aligned thresholds on individual pixels cannot easily describe curved digit strokes.
+The 10 digit classes are balanced, so Accuracy$_\text{test}$ and Macro-Recall are nearly identical across every run, but Macro-F1 also penalizes classes with low precision. Across all conditions, **kNN** outperforms **Decision Trees** in both Accuracy$_\text{test}$ and Macro-F1. On clean images, kNN reaches 93.6% accuracy (Macro-F1 = 0.936) and the tree 79.4% (Macro-F1 = 0.791), because axis-aligned thresholds on individual pixels cannot easily describe curved digit strokes.
 
 * **Effect of noise and PCA denoising**:
   - Under **low noise** ($\sigma = 25$), kNN barely changes (93.6% $\rightarrow$ 93.4%), while the tree loses about 6 points (79.4% $\rightarrow$ 73.8%), since each split depends on a single pixel. PCA reconstruction with $q^* = 400$ brings almost no gain for kNN (93.6%) and even slightly hurts the tree (73.6%).
@@ -831,9 +831,7 @@ Because the 10 digit classes are balanced, Accuracy$_\text{test}$ and Macro-Reca
   
 * **Why macro metrics matter:** under high noise, kNN predicts the digit 1 for 11,120 of the 48,000 test images (about twice its true frequency), so its Macro-Precision (0.795) is clearly higher than its Macro-Recall (0.733). After PCA, the predictions of 1 fall to 6,413 and both metrics are balanced again (0.887 and 0.880). Accuracy alone would hide this behaviour.
 
-* **Confusion matrix structure:** diagonal entries $n_{cc}$ dominate under clean and low-noise conditions and the off-diagonal errors $n_{k\ell}$ ($k \neq \ell$) concentrate among the visually similar pairs identified in 1.2 (4 and 9, 3, 5 and 8, and 7, 1 and 2). Under high noise, new errors appear between digits that do not look alike, mainly involving the digit 1 (1 and 2, 8, 5), so they are caused by the noise rather than by the shape of the digits. After PCA denoising, the usual similar pairs dominate again.
-
-<!--(it restores strong diagonal concentration for both classifiers). -->
+* **Confusion matrix structure:** diagonal entries $n_{cc}$ dominate under clean and low-noise conditions and the off-diagonal errors $n_{k\ell}$ ($k \neq \ell$) concentrate among the visually similar pairs identified in 1.2 (4 and 9, 3, 5 and 8, and 7, 1 and 2). Under high noise, new errors appear between digits that do not look alike, mainly involving the digit 1 (1 and 2, 8, 5), so they are caused by the noise rather than by the shape of the digits. After PCA denoising, the diagonal concentration is restored in both classifiers and the remaining off-diagonal errors return to similar digit pairs.
 
 
 ---
@@ -844,20 +842,20 @@ Because the 10 digit classes are balanced, Accuracy$_\text{test}$ and Macro-Reca
 
 Data leakage happens when information originated on the validation or test sets is used to build the model, which makes the performance too optimistic. We prevented it at every step:
 
-* **Splitting:** the data were split once at the beginning (seed `100601719`) and the same split is used in every experiment. Exploratory choices that use pixel values (the representative images in 1.2 and `signal_sd` to choose $\sigma$) only use the training set.
+* **Splitting:** the data were split once at the beginning (with the seed `100601719`) and we used the same split in every experiment. When we made some explorations on the pixel values (like the representative plots in 1.2 or the `signal_sd`to choose $\sigma$) we only used the training set.
 
-* **Preprocessing:** the noise is generated independently for every split, so no noise instantiation is shared between training and test images. Clipping is a fixed rule with no estimated parameters, and we do not standardize.
+* **Preprocessing:** the noise is generated independently for every observation and split, so no noise instantiation is shared between training, the validation and the test images. Clipping to $[0, 255]$ is a fixed rule with no estimated parameters, and we do not standardize.
 
-* **PCA denoising:** $\boldsymbol{\mu}$ and $\mathbf{P}_q$ are estimated only on the training set and applied to validation and test without refitting. The number of components $q^*$ is chosen with the validation MSE, not with the test set.
+* **PCA denoising:** $\boldsymbol{\mu}$ and $\mathbf{P}_q$ are estimated only on the training set and applied to validation and test without refitting. Also, we chose the number of components $q^*$ with the validation MSE, not with the test set.
 
-* **Tuning:** $k$ and the tree configuration are selected with validation accuracy. The test set is used only once with the selected model.
+* **Tuning:** we selected $k$ and the tree configuration with validation accuracy, and we evaluated each selected model on the test set only once.
 
 The test set must stay separate because every decision taken by looking at it adapts the model to those particular images, and the test error would no longer estimate the error on new data. The validation and test accuracies are very close in all experiments (Section 4.2), which suggests that the hyperparameters did not overfit the validation set either.
 
 
 ## 5.2 (0.50 points) Does PCA denoising improve classification performance? Compare the results across noise levels and classifiers. Explain any differences between reconstruction quality and classification accuracy.
 
-It depends on the noise level. Under **low noise**, PCA brings almost no gain for kNN (93.4% $\rightarrow$ 93.6%) and slightly hurts the tree (73.8% $\rightarrow$ 73.6%). Under **high noise**, the gain is large (kNN: 73.9% $\rightarrow$ 88.2%; DT: 32.6% $\rightarrow$ 66.4%), although neither classifier recovers its clean accuracy (93.6% and 79.4%).
+It depends on the noise level, because, under **low noise**, PCA brings almost no gain for kNN (93.4% $\rightarrow$ 93.6%) and performs a little bit worse on the tree (73.8% $\rightarrow$ 73.6%). But under **high noise**, the gain is large (kNN: 73.9% $\rightarrow$ 88.2%; DT: 32.6% $\rightarrow$ 66.4%), although neither classifier recovers its clean accuracy (93.6% and 79.4%).
 
 The decision tree benefits more in relative terms, since it doubles its accuracy. Its splits depend on single pixels, which noise corrupts independently; PCA reconstruction restores the border pixels to their mean and reduces the noise in the rest.
 
