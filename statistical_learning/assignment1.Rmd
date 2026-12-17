@@ -5,7 +5,7 @@ date: "2026-11-29"
 output:
   html_document:
     toc: true
-    toc_depth: 2
+    toc_depth: 3
     number_sections: false
 ---
 
@@ -54,7 +54,7 @@ dataset_summary = data.frame(
     sum(apply(x_MNIST, 2, sd) == 0)
   )
 )
-dataset_summary
+print(dataset_summary, row.names = FALSE)
 ```
 According to this dataset, $\mathbf{X} \in \mathbb{R}^{n \times p}$ (`x_MNIST`) is a data matrix containing 60,000 observations ($n$) and 784 variables ($p$). Since we defined a random vector as $$\underline{X} = \begin{pmatrix} X_1 \\ X_2 \\ ... \\ X_p \end{pmatrix} \in \mathbb{R}^p;$$ in our dataset, for $i=1,...,n$, $\underline{X}_i$ is a random vector associated to the i-th observation ($\in \mathbb{R}^{784}$) and $\underline{x}_i = (x_{i1}, \ x_{i2}, \ ..., \ x_{ip})^T$ is its realization once it was observed. As for `y_MNIST`, it is the response vector, where $y_i \in \{0, 1, ..., 9\}$ (there are 10 classes). 
 
@@ -153,7 +153,7 @@ results = data.frame(
   Count_test = as.numeric(counts_test),
   Perc_test = round(100*as.numeric(props_test), 2)
 )
-results
+print(results, row.names = FALSE)
 
 # range of class counts and imbalance ratio
 balanced_classes = data.frame(
@@ -165,7 +165,7 @@ balanced_classes = data.frame(
   ),
   Imbalance_Ratio = c(round(max(counts_train)/min(counts_train),2), round(max(counts_val)/min(counts_val),2), round(max(counts_test)/min(counts_test),2))
 )
-balanced_classes  
+print(balanced_classes, row.names = FALSE)
 
 
 # barplot 
@@ -198,6 +198,14 @@ You should consider three noise levels, including a low, a medium, and a high le
 noise_levels = c("low", "medium", "high")
 sigma_values = c(25, 75, 150)
 signal_sd = sd(x_train); signal_sd
+
+noise_design <- data.frame(
+  Level = noise_levels,
+  Sigma = sigma_values,
+  Pct_of_Range = round(100*sigma_values/255, 1),
+  Ratio_to_Signal_SD = round(sigma_values/signal_sd, 2)
+)
+print(noise_design, row.names = FALSE)
 ```
 $\underline{x}_i$ is the signal and $\underline{\varepsilon}_i$ is the noise. We chose those sigmas by comparing them with the pixel range (0–255) and with the standard deviation of the clean training pixels, `signal_sd` $\approx 78.5$:
 
@@ -447,9 +455,8 @@ for (level in noise_levels) {
   col_titles = paste(q_grid, "PCs")
   
   #4x7 grid (Clean + Noisy + 5 values of q)
-  par(mfrow = c(length(sample_idx), length(q_grid) + 2), mar = c(0.3, 0.3, 1.2, 0.3), oma = c(0, 0, 2.4, 0))
+  par(mfrow = c(length(sample_idx), length(q_grid) + 2), mar = c(0.3, 0.3, 1.0, 0.3), oma = c(0, 0, 2.4, 0))
   
-  mtext(paste("PCA Reconstruction (", level, "noise)"), outer = TRUE, line = 0.5, font = 2)
   for (r in seq_along(sample_idx)) {
     idx = sample_idx[r]
     #clean image
@@ -469,6 +476,7 @@ for (level in noise_levels) {
     }
     #mtext(paste("PCA Reconstruction (", level, "noise)"), outer = TRUE, line = 0.5, font = 2)
   }
+  mtext(paste("PCA Reconstruction (", level, "noise)"), outer = TRUE, line = 0.5, font = 2)
 }
 par(mfrow = c(1, 1))
 ```
@@ -500,7 +508,7 @@ for (level in names(x_val_noisy)) {
     df = rbind(df, data.frame(noise = level, q = q, MSE_noisy = round(mse_noisy, 2), MSE_rec = round(mse_rec, 2), Reduction_pct = round(100*(mse_noisy-mse_rec)/mse_noisy, 2)))
   }
 }
-print(df)
+print(df, row.names = FALSE)
 ```
 
 ```{r}
