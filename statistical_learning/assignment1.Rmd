@@ -32,7 +32,7 @@ cat("Number of missing values in X : ", sum(is.na(x_MNIST)))
 cat("\nNumber of missing values in y : ", sum(is.na(y_MNIST)))
 
 # summary of the characteristics
-dataset_summary <- data.frame(
+dataset_summary = data.frame(
   Characteristic = c(
     "observations (n)",
     "variables (p)",
@@ -156,12 +156,16 @@ results = data.frame(
 results
 
 # range of class counts and imbalance ratio
-cat("Range (train) : ", range(counts_train), "\n")
-cat("Range (val): ", range(counts_val), "\n")
-cat("Range (test): ", range(counts_test), "\n")
-cat("Imbalance ratio (train): ", round(max(counts_train)/min(counts_train), 2), "\n")
-cat("Imbalance ratio (val): ", round(max(counts_val)/min(counts_val), 2), "\n")     
-cat("Imbalance ratio (test): ", round(max(counts_test)/min(counts_test), 2), "\n")  
+balanced_classes = data.frame(
+  Set = c("train", "val", "test"),
+  Range = c(
+    paste0("[", min(counts_train), ", ", max(counts_train), "]"),
+    paste0("[", min(counts_val), ", ", max(counts_val), "]"),
+    paste0("[", min(counts_test), ", ", max(counts_test), "]")
+  ),
+  Imbalance_Ratio = c(round(max(counts_train)/min(counts_train),2), round(max(counts_val)/min(counts_val),2), round(max(counts_test)/min(counts_test),2))
+)
+balanced_classes  
 
 
 # barplot 
@@ -331,7 +335,7 @@ for (k in 1:4) {
     breaks = seq(0, 255, length.out = 26),
     prob = TRUE,
     ylim = c(0, 0.045),
-    col = "blue",
+    col = "steelblue",
     main = titles[k],
     xlab = "Pixel intensity",
     ylab = if (k == 1) "Density" else ""
@@ -443,7 +447,7 @@ for (level in noise_levels) {
   col_titles = paste(q_grid, "PCs")
   
   #4x7 grid (Clean + Noisy + 5 values of q)
-  par(mfrow = c(length(sample_idx), length(q_grid) + 2), mar = c(0.3, 0.3, 2.6, 0.3), oma = c(0, 0, 2.4, 0))
+  par(mfrow = c(length(sample_idx), length(q_grid) + 2), mar = c(0.3, 0.3, 1.2, 0.3), oma = c(0, 0, 2.4, 0))
   
   mtext(paste("PCA Reconstruction (", level, "noise)"), outer = TRUE, line = 0.5, font = 2)
   for (r in seq_along(sample_idx)) {
