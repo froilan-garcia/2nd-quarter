@@ -417,8 +417,7 @@ legend("bottomright", col = cols, lty = 2, pch = 19, bty = "n", legend = paste0(
 grid()
 ```
 
-PCA was fitted only on the training data (to prevent data leakage) with `center = TRUE` and `scale. = FALSE`, matching the reconstruction formula $\hat{\mathbf{x}}^*_{(q)} = \boldsymbol{\mu} + \mathbf{P}_q \mathbf{P}_q^\top (\mathbf{x}^* - \boldsymbol{\mu})$. Furthermore, we do not scale because all pixels share the same units, and because 113 border pixels are constant in the training set (standard deviation 0), so scaling would require dividing by zero; nearly constant pixels would also have their noise amplified. Also in images, the local information of a pixel is really important, so globally scaling has no practical interpretation.
-
+We fitted PCA only on the training data (to prevent data leakage) with `center = TRUE` and `scale. = FALSE`, matching the reconstruction formula $\hat{\mathbf{x}}^*_{(q)} = \boldsymbol{\mu} + \mathbf{P}_q \mathbf{P}_q^\top (\mathbf{x}^* - \boldsymbol{\mu})$. Furthermore, we do not scale because all pixels share the same units, and because 113 border pixels are constant in the training set (standard deviation 0), so scaling would require dividing by zero; so nearly constant pixels would also have their noise amplified. Also in images, the local information of a pixel is really important, so globally scaling has no practical interpretation.
 
 To explain 80%, 90% and 95% of the variance, we need 43, 86 and 150 components respectively. We can see that 95% of the variance is captured by just 150 of the 784 dimensions because digit strokes are spatially correlated while border pixels have near-zero variance.
 
@@ -434,7 +433,9 @@ To include values motivated by the explained-variance analysis we used the thres
 round(100*cpve[c(10, 400)], 1)
 ```
 
-To reconstruct images using different values of $q$ we need to center $\mathbf{x}^*$ using the training mean first: $$\tilde{\mathbf{x}}^* = \mathbf{x}^* - \boldsymbol{\mu}, $$ then project it onto the $q$-dimensional principal subspace $$ \mathbf{z}^*_q = \mathbf{P}^\top_q (\mathbf{x}^* - \boldsymbol{\mu}) $$ and restore the training mean: $$ \hat{\mathbf{x}}^*_{(q)} = \boldsymbol{\mu} + \mathbf{P}_q \mathbf{z}_q^* $$ and clip the result to $[0, 255]$.
+PCA denoising is a noise-reduction technique that projects noisy data onto the top q principal components learned from the clean training set and reconstructs it back into the original pixel space by removing the components of low variance, which are assumed to be mostly random noise. It works because the structured signal tends to concentrate most of the variance in a few dominant components, while the random noise distributes a smaller variance isotropically in all 784 directions.
+
+We have to estimate $\boldsymbol{\mu}$ and $\mathbf{P}_q$ only on the clean training set and reuse them without refitting to prevent data leakage. In this technique, to reconstruct images using different values of $q$ first we need to center the data $\mathbf{x}^*$ using the training mean $$\tilde{\mathbf{x}}^* = \mathbf{x}^* - \boldsymbol{\mu}, $$ and project data onto the $q$-dimensional principal subspace $$ \mathbf{z}^*_q = \mathbf{P}^\top_q (\mathbf{x}^* - \boldsymbol{\mu}). $$ Then, we have to map the reduced representation back to the original feature space and add the mean back: $$ \hat{\mathbf{x}}^*_{(q)} = \boldsymbol{\mu} + \mathbf{P}_q \mathbf{z}_q^* $$ and clip the result to $[0, 255]$.
 
 ```{r}
 # reconstruction function
@@ -860,6 +861,15 @@ It depends on the noise level, because, under **low noise**, PCA brings almost n
 The decision tree benefits more in relative terms, since it doubles its accuracy. Its splits depend on single pixels, which noise corrupts independently; PCA reconstruction restores the border pixels to their mean and reduces the noise in the rest.
 
 Reconstruction quality and classification accuracy do not always go together. Under low noise, PCA reduces the MSE by 35%, but kNN accuracy does not change. The reason is that isotropic noise adds, on average, the same amount $2p\sigma^2$ to every squared distance between images, so the ranking of the nearest neighbours barely changes. Moreover, $q^*$ was chosen to minimize the MSE, not the classification error, so a different $q$ could give better accuracy.
+
+<!--## 3.4 (0.25 points) Discuss the effect of the number of principal components. Is using more components always better for denoising? Explain your findings.
+
+No, using more principal components is not always better for denoising. PCA denoising projects a noisy observation $\mathbf{x}^*$ onto the top $q$ eigenvectors $\mathbf{P}_q$ learned from the clean training data and reconstructs $\hat{\mathbf{x}}^*_{(q)} = \boldsymbol{\mu} + \mathbf{P}_q \mathbf{P}_q^\top (\mathbf{x}^* - \boldsymbol{\mu})$, creating a bias–variance trade-off governed by $q$:
+
+* Too few components (small $q$): Discarding too many directions removes genuine digit structure along with the noise, introducing high bias (oversmoothing and blurry strokes). In our experiments, $q = 10$ blurred fine digit details and, under low noise, performed substantially worse than the noisy input ($\text{MSE}_{\text{rec}} = 2214.17$ vs. $\text{MSE}_{\text{noisy}} = 339.56$).
+* Too many components (large $q$): Because isotropic noise ($\boldsymbol{\varepsilon} \sim \mathcal{N}_{784}(\mathbf{0}, \sigma^2 \mathbf{I}_{784})$) distributes variance $\sigma^2$ equally across all $p = 784$ orthogonal directions while clean digit variance $\lambda_k$ concentrates in the leading components, trailing components carry mostly noise ($\lambda_k < \sigma^2$). In the limit $q = p = 784$, $\mathbf{P}_{784}\mathbf{P}_{784}^\top = \mathbf{I}_{784}$, so $\hat{\mathbf{x}}^*_{(784)} = \mathbf{x}^*$ and no denoising occurs. Under medium and high noise, increasing $q$ to $400$ visibly reintroduced speckled background grain and caused $\text{MSE}_{\text{rec}}$ to rebound sharply relative to the optimal settings.
+
+Consequently, the optimal $q$ depends directly on the noise variance $\sigma^2$: as noise increases from low to medium to high, the noise floor rises and the MSE-minimizing $q$ shifts downward ($q = 400 \to q = 87 \to q = 44$, achieving $35.95\%$, $64.02\%$, and $75.19\%$ MSE reductions, respectively). The goal is therefore to select $q$ large enough to capture dominant signal variance without crossing into noise-dominated components (and if noise had very high $\sigma^2$ or spatial correlation, even the top components would retain significant corruption).-->
 
 
 ## 5.3 (0.50 points) Discuss the limitations of the Gaussian noise model and the PCA approach. Would isotropic noise ($\Sigma = \sigma^2 \mathbf{I}_{784}$) be a realistic model for all types of image corruption? Suggest one possible extension. 
