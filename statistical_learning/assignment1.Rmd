@@ -59,9 +59,9 @@ print(dataset_summary, row.names = FALSE)
 
 According to this dataset, $\mathbf{X} \in \mathbb{R}^{n \times p}$ (`x_MNIST`) is a data matrix containing 60,000 observations ($n$) and 784 variables ($p$). Since we defined a random vector as $$\underline{X} = \begin{pmatrix} X_1 \\ X_2 \\ ... \\ X_p \end{pmatrix} \in \mathbb{R}^p;$$ in our dataset, for $i=1,...,n$, $\underline{X}_i$ is a random vector associated to the i-th observation ($\in \mathbb{R}^{784}$) and $\underline{x}_i = (x_{i1}, \ x_{i2}, \ ..., \ x_{ip})^T$ is its realization once it was observed. As for `y_MNIST`, it is the response vector, where $y_i \in \{0, 1, ..., 9\}$ (there are 10 classes). 
 
-Some significant observations about this dataset are that the length of `y_MNIST` is 60,000, which is the same as the number of rows ($n$) in $\mathbf{X}$, and the number of variables ($p$) verifies $28 \times 28 = 784$. Also, `x_MNIST` and `y_MNIST` contain 0 `NA` entries, so no imputation is needed. Moreover, $x_{ij}$ takes values between 0 and 255 while $y_i$ takes integer values between 0 and 9.
+Some significant observations about this dataset are that the length of `y_MNIST` is 60,000, which is the same as the number of rows ($n$) in $\mathbf{X}$, and the number of variables ($p$) verifies $28 \times 28 = 784$. Also, `x_MNIST` and `y_MNIST` contain 0 `NA` entries, so we do not need to make any imputations. Moreover, $x_{ij}$ takes values between 0 and 255 while $y_i$ takes integer values between 0 and 9.
 
-Moreover, pixel values are integers, and the data are very sparse: about 81% of all pixel values are 0 (black background), and 67 of the 784 pixels are always 0 in the whole dataset (image borders). These pixels carry no information, which already suggests that the effective dimension of the data is much lower than 784 (see Part 3).
+Moreover, pixel values are integers, and the data are very sparse: about 81% of all pixel intensity values are 0 (black background), and 67 of the 784 pixels are always 0 in the whole dataset (image borders). These pixels carry no information, which already suggests that the effective dimension of the data is much lower than 784.
 
 Now, we split the dataset into training, validation and test sets using a **10%  10%  80%** partition, since we have a large dataset:
 ```{r}
@@ -101,7 +101,7 @@ Each observation $i$ is stored as a row $\underline{x}_i^T = (x_{i1}, \ x_{i2}, 
 set.seed(1006016719)
 m = 5 # number of representative images per class
 classes = seq(0,9)
-par(mfrow = c(length(classes), m), mar = c(0.3, 0.3, 1.2, 0.3)) # 10 x m grid
+par(mfrow = c(length(classes), m), mar = c(0, 0, 0, 0)) # 10 x m grid
 
 for (k in classes) {
   # indices in training set where label = k
@@ -122,7 +122,7 @@ for (k in classes) {
 par(mfrow = c(1, 1))
 ```
 
-In the code, we created a $10 \times 5$ grid to display 5 representative training images per digit class ($k \in \{0, ..., 9\}$). Reshaping each training row back into a $28 \times 28$ grid and plotting it confirms that the class labels in `y_train` align with their visual digits; and more importantly, we see the relationship between the vector representations and the graphical representations of the data.
+In the code, we created a $10 \times 5$ grid to display 5 representative training images per digit class ($k \in \{0, ..., 9\}$). We reshaped each training row back into a $28 \times 28$ grid and plotted it in order to confirm that the class labels in `y_train` align with their visual digits; and more importantly, we see the relationship between the vector representations and the graphical representations of the data.
 
 Each observation $i$ is a two-dimensional grayscale pixel matrix $\mathbf{M}_i \in \mathbb{R}^{28 \times 28}$ with entries in $[0, 255]$, which is flattened row-by-row into a $p$-dimensional realization $\underline{x}_i = (x_{i1}, x_{i2}, ..., x_{i,784})^T \in \mathbb{R}^{784}$ and stored transposed as the $i$-th row $\underline{x}_i^T$ of the data matrix $\mathbf{X} \in \mathbb{R}^{n \times 784}$, while reshaping $\underline{x}_i$ back into a $28 \times 28$ matrix inverts this mapping.
 
@@ -272,13 +272,13 @@ x_test_noisy = lapply(sigma_values, function(s) add_noise(x_test, s))
 names(x_test_noisy) <- noise_levels
 ```
 
-We used the seed `100601719` immediately before generating the noisy datasets to ensure reproducibility. We place it outside `add_noise()` because if it was inside, every call would restart the random number generator from the same state, and the training, validation and test sets would share the same noise sequence. With a single seed, the noise is independent across data splits and across observations.
+We used the seed `100601719` before generating the noisy datasets to ensure reproducibility. We place it outside `add_noise()` because if it was inside, every call would restart the random number generator from the same state, and the training, validation and test sets would share the same noise sequence. With a single seed, the noise is independent across data splits and across observations.
 
 In order to explain how pixel values are handled if adding noise produces values outside the valid image range, we need to remember that pixel intensities take values between 0 and 255, but a gaussian random variable $\varepsilon_{ij} \sim \mathcal{N}(0, \sigma^2)$ can take values in the domain $(-\infty, +\infty)$. This means that pixels with $x_{ij}=0$ that receive a negative noise become negative (and out of the range), and pixels with $x_{ij} = 255$ that receive a positive noise become even greater (and out of the range). To ensure that every noisy observation remains in the range $[0, 255]$ we limited each value individually: 
 $$ x_{ij}^* = \min \left( \max (x_{ij}+\varepsilon_{ij}, \ 0), \ 255 \right) $$
 for $i = 1, ..., n$ and $j = 1, ..., 784$.
 
-But clipping has a side effect: the noise actually added to the images is no longer $\mathcal{N}(0, \sigma^2)$. About 81% of the pixels are background ($x_{ij} = 0$), and there every negative perturbation is set to 0, so only the positive half of the noise remains. As a result, the effective noise $x_{ij}^* - x_{ij}$ has a **positive mean** and a **smaller standard deviation** than $\sigma$:
+But this clipping has a side effect: the noise actually added to the images is no longer $\mathcal{N}(0, \sigma^2)$. About 81% of the pixels are background ($x_{ij} = 0$), and there every negative perturbation is set to 0, so only the positive half of the noise remains. As a result, the effective noise $x_{ij}^* - x_{ij}$ has a **positive mean** and a **smaller standard deviation** than $\sigma$:
 
 ```{r}
 # effective noise after clipping (training set)
@@ -316,7 +316,7 @@ sample_idx = sapply(digits, function(d) sample(which(y_train == d), size = 1))
 
 
 titles = c("Clean", "Low", "Medium", "High")
-par(mfrow = c(length(digits), 4), mar = c(0.25, 0.25, 1.35, 0.25))
+par(mfrow = c(length(digits), 4), mar = c(0, 0, 0, 0))
 
 for (r in seq_along(sample_idx)) {
   idx = sample_idx[r]
@@ -467,7 +467,7 @@ for (level in noise_levels) {
   col_titles = paste(q_grid, "PCs")
   
   #4x7 grid (Clean + Noisy + 5 values of q)
-  par(mfrow = c(length(sample_idx), length(q_grid) + 2), mar = c(0.3, 0.3, 1.0, 0.3), oma = c(0, 0, 2.4, 0))
+  par(mfrow = c(length(sample_idx), length(q_grid) + 2), mar = c(0, 0, 0.7, 0), oma = c(0, 0, 2.5, 0))
   
   for (r in seq_along(sample_idx)) {
     idx = sample_idx[r]
@@ -569,7 +569,9 @@ Use the digit labels to train and assess two classification methods studied in t
 
 ## 4.1 (0.50 points) Select two classification methods. Briefly describe the methods and explain the main modelling choices, including relevant hyperparameters. 
 
-The two classification methods we will use are k-Nearest Neighbors (kNN) and Decision Trees (DT).
+The two classification methods we selected are k-Nearest Neighbors (kNN) and Decision Trees (DT). Both of them can handle $K = 10$ classes and nonlinear digit boundaries naturally and without imposing any distributional assumptions or requiring the inversion of $784 \times 784$ covariance matrices, which would be singular because we have 113 border pixels that are constant in the training set. 
+
+At the same time, we can compare two completely different mechanisms: kNN combines information simultaneously across all 784 pixels by calculating Euclidean distances, whereas a single decision tree applies sequential thresholds aligned with the axes of individual pixels. Together, they provide complementary points of view for evaluating how the Gaussian noise at the pixel level and reconstruction using principal component analysis (PCA) affect both classification performance and the balance between accuracy, interpretability, and computational cost.
 
 The **k-Nearest Neighbors (kNN)** is a non-parametric method that classifies a new observation $\underline{x}$ using its proximity to the labeled observations in the training set. During training, we do not estimate any parametric model or decision boundary; instead, we store all training observations and compute distances at prediction time. Since the dataset contains numerical variables, we measure the proximity with the Euclidean distance: $$ d(\underline{x}, \underline{x}_i) = \sqrt{\sum_{j=1}^p (x_j - x_{ij})^2} \ . $$ So the $k$ observations with the smallest distances to the new observation $\underline{x}$ are its $k$-nearest neighbors.
 
