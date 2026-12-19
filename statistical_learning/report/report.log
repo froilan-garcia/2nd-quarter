@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.9.14)  19 DEC 2026 05:34
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.9.14)  19 DEC 2026 06:30
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -874,7 +874,7 @@ File: ts1ntxtlf.fd 2015/01/18 v1.0 fd file for TS1/ntxtlf
 )
 LaTeX Font Info:    Font shape `TS1/ntxtlf/m/n' will be
 (Font)              scaled to size 10.95pt on input line 98.
-<figures/fig-digits.png, id=125, 722.7pt x 426.09187pt>
+<figures/fig-digits.png, id=121, 722.7pt x 426.09187pt>
 File: figures/fig-digits.png Graphic file (type png)
 <use figures/fig-digits.png>
 Package pdftex.def Info: figures/fig-digits.png  used on input line 111.
@@ -955,103 +955,104 @@ LaTeX Font Info:    Font shape `LMX/ntxexx/b/n' will be
 [2{C:/Users/froil/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/newtx/ntx-ot1-t
 lf.enc}{C:/Users/froil/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/tex-gyre/q
 -ts1.enc} <./figures/fig-digits.png (PNG copy)>]
-<figures/fig-noise.png, id=140, 578.16pt x 505.89pt>
+<figures/fig-noise.png, id=135, 578.16pt x 505.89pt>
 File: figures/fig-noise.png Graphic file (type png)
 <use figures/fig-noise.png>
-Package pdftex.def Info: figures/fig-noise.png  used on input line 210.
+Package pdftex.def Info: figures/fig-noise.png  used on input line 209.
 (pdftex.def)             Requested size: 285.77744pt x 250.04965pt.
  [3]
 LaTeX Font Info:    Font shape `T1/ntxtlf/m/it' will be
-(Font)              scaled to size 10.95pt on input line 229.
-<figures/fig-mse.png, id=153, 722.7pt x 289.08pt>
+(Font)              scaled to size 10.95pt on input line 228.
+<figures/fig-mse.png, id=148, 722.7pt x 289.08pt>
 File: figures/fig-mse.png Graphic file (type png)
 <use figures/fig-mse.png>
-Package pdftex.def Info: figures/fig-mse.png  used on input line 272.
+Package pdftex.def Info: figures/fig-mse.png  used on input line 271.
 (pdftex.def)             Requested size: 460.935pt x 184.37538pt.
-<figures/fig-recon-high.png, id=155, 722.7pt x 476.90672pt>
+<figures/fig-recon-high.png, id=150, 722.7pt x 476.90672pt>
 File: figures/fig-recon-high.png Graphic file (type png)
 <use figures/fig-recon-high.png>
-Package pdftex.def Info: figures/fig-recon-high.png  used on input line 287.
+Package pdftex.def Info: figures/fig-recon-high.png  used on input line 286.
 (pdftex.def)             Requested size: 437.88684pt x 288.96243pt.
  [4 <./figures/fig-noise.png (PNG copy)>]
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 292.
+(hyperref)                removing `math shift' on input line 291.
 
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 292.
+(hyperref)                removing `math shift' on input line 291.
 
 [5 <./figures/fig-mse.png> <./figures/fig-recon-high.png (PNG copy)>]
-<figures/fig-knn-val.png, id=172, 578.16pt x 346.67015pt>
+<figures/fig-knn-val.png, id=167, 578.16pt x 346.67015pt>
 File: figures/fig-knn-val.png Graphic file (type png)
 <use figures/fig-knn-val.png>
-Package pdftex.def Info: figures/fig-knn-val.png  used on input line 348.
+Package pdftex.def Info: figures/fig-knn-val.png  used on input line 347.
 (pdftex.def)             Requested size: 331.87375pt x 198.99524pt.
 LaTeX Font Info:    Font shape `T1/ntxtt/m/n' will be
-(Font)              scaled to size 10.0pt on input line 362.
-<figures/fig-accuracy.png, id=174, 578.16pt x 346.67015pt>
+(Font)              scaled to size 10.0pt on input line 361.
+<figures/fig-accuracy.png, id=169, 578.16pt x 346.67015pt>
 File: figures/fig-accuracy.png Graphic file (type png)
 <use figures/fig-accuracy.png>
-Package pdftex.def Info: figures/fig-accuracy.png  used on input line 387.
+Package pdftex.def Info: figures/fig-accuracy.png  used on input line 386.
 (pdftex.def)             Requested size: 345.70125pt x 207.28429pt.
  [6]
 [7 <./figures/fig-knn-val.png> <./figures/fig-accuracy.png>] [8]
 LaTeX Font Info:    Font shape `T1/ntxtlf/m/n' will be
-(Font)              scaled to size 8.0pt on input line 529.
+(Font)              scaled to size 8.0pt on input line 528.
  [9]
 LaTeX Font Info:    Font shape `T1/ntxtlf/m/n' will be
-(Font)              scaled to size 6.1pt on input line 598.
-<figures/fig-eigen.png, id=212, 578.16pt x 346.67015pt>
+(Font)              scaled to size 6.1pt on input line 553.
+<figures/fig-eigen.png, id=206, 578.16pt x 346.67015pt>
 File: figures/fig-eigen.png Graphic file (type png)
 <use figures/fig-eigen.png>
-Package pdftex.def Info: figures/fig-eigen.png  used on input line 608.
+Package pdftex.def Info: figures/fig-eigen.png  used on input line 563.
 (pdftex.def)             Requested size: 345.70125pt x 207.28429pt.
  [10
 
-]
-[11 <./figures/fig-eigen.png>]
+ <./figures/fig-eigen.png>] [11]
 LaTeX Font Info:    Font shape `T1/ntxtlf/m/n' will be
-(Font)              scaled to size 9.0pt on input line 675.
+(Font)              scaled to size 9.0pt on input line 629.
 LaTeX Font Info:    Font shape `OT1/minntx/m/n' will be
-(Font)              scaled to size 9.0pt on input line 677.
+(Font)              scaled to size 9.0pt on input line 631.
 LaTeX Font Info:    Font shape `OML/ntxmi/m/it' will be
-(Font)              scaled to size 9.0pt on input line 677.
+(Font)              scaled to size 9.0pt on input line 631.
 LaTeX Font Info:    Font shape `LMS/ntxsy/m/n' will be
-(Font)              scaled to size 9.0pt on input line 677.
+(Font)              scaled to size 9.0pt on input line 631.
 LaTeX Font Info:    Font shape `LMX/ntxexx/m/n' will be
-(Font)              scaled to size 9.0pt on input line 677.
+(Font)              scaled to size 9.0pt on input line 631.
 LaTeX Font Info:    Font shape `U/ntxmia/m/it' will be
-(Font)              scaled to size 9.0pt on input line 677.
+(Font)              scaled to size 9.0pt on input line 631.
 LaTeX Font Info:    Font shape `U/ntxsym/m/n' will be
-(Font)              scaled to size 9.0pt on input line 677.
+(Font)              scaled to size 9.0pt on input line 631.
 LaTeX Font Info:    Font shape `U/ntxsyc/m/n' will be
-(Font)              scaled to size 9.0pt on input line 677.
+(Font)              scaled to size 9.0pt on input line 631.
 LaTeX Font Info:    Font shape `U/ntxexa/m/n' will be
-(Font)              scaled to size 9.0pt on input line 677.
+(Font)              scaled to size 9.0pt on input line 631.
 LaTeX Font Info:    Font shape `OT1/minntx/b/n' will be
-(Font)              scaled to size 9.0pt on input line 677.
+(Font)              scaled to size 9.0pt on input line 631.
 LaTeX Font Info:    Font shape `OML/ntxmi/b/it' will be
-(Font)              scaled to size 9.0pt on input line 677.
+(Font)              scaled to size 9.0pt on input line 631.
 LaTeX Font Info:    Font shape `LMS/ntxsy/b/n' will be
-(Font)              scaled to size 9.0pt on input line 677.
+(Font)              scaled to size 9.0pt on input line 631.
 LaTeX Font Info:    Font shape `LMX/ntxexx/b/n' will be
-(Font)              scaled to size 9.0pt on input line 677.
+(Font)              scaled to size 9.0pt on input line 631.
 LaTeX Font Info:    Font shape `T1/ntxtlf/b/n' will be
-(Font)              scaled to size 9.0pt on input line 678.
- [12] (report.aux)
+(Font)              scaled to size 9.0pt on input line 632.
+ [12
+
+] (report.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2020/03/25>
  ***********
 Package rerunfilecheck Info: File `report.out' has not changed.
-(rerunfilecheck)             Checksum: 170835B09E033572C7DDFAC8FFE317CE;5974.
+(rerunfilecheck)             Checksum: 9F0BC1B8062D82E2E330D964A4985BBC;5800.
  ) 
 Here is how much of TeX's memory you used:
- 16011 strings out of 467871
- 245622 string characters out of 5418376
- 666340 words of memory out of 5000000
- 44553 multiletter control sequences out of 15000+600000
+ 16002 strings out of 467871
+ 245484 string characters out of 5418376
+ 664160 words of memory out of 5000000
+ 44548 multiletter control sequences out of 15000+600000
  748229 words of font info for 213 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
  75i,9n,117p,432b,554s stack positions out of 10000i,1000n,20000p,200000b,200000s
@@ -1068,9 +1069,9 @@ onts/type1/public/newtx/txsys.pfb><C:/Users/froil/AppData/Local/Programs/MiKTeX
 /fonts/type1/public/newtx/ztmb.pfb><C:/Users/froil/AppData/Local/Programs/MiKTe
 X/fonts/type1/public/newtx/ztmr.pfb><C:/Users/froil/AppData/Local/Programs/MiKT
 eX/fonts/type1/public/newtx/ztmri.pfb>
-Output written on report.pdf (12 pages, 1321677 bytes).
+Output written on report.pdf (12 pages, 1312912 bytes).
 PDF statistics:
- 315 PDF objects out of 1000 (max. 8388607)
- 70 named destinations out of 1000 (max. 500000)
- 252 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 303 PDF objects out of 1000 (max. 8388607)
+ 66 named destinations out of 1000 (max. 500000)
+ 244 words of extra memory for PDF output out of 10000 (max. 10000000)
 

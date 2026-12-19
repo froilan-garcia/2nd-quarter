@@ -915,7 +915,7 @@ It depends on the noise level, because under **low noise**, PCA brings almost no
 
 The decision tree benefits more in relative terms, since it doubles its accuracy. Its splits depend on single pixels, which noise corrupts independently; PCA reconstruction restores the border pixels to their mean and reduces the noise in the rest.
 
-Reconstruction quality and classification accuracy do not always go together. Under low noise, PCA reduces the MSE by 35%, but kNN accuracy hardly changes. The reason is that isotropic noise adds, on average, the same amount $2p\sigma^2$ to every squared distance between images, so the ranking of the nearest neighbours barely changes. Moreover, $q^*$ was chosen to minimize the MSE, not the classification error, so a different $q$ could give better accuracy.
+Reconstruction quality and classification accuracy do not always go together. Under low noise, PCA reduces the MSE by 35%, but kNN accuracy hardly changes. The reason is that isotropic noise adds, on average, the same amount $2p\sigma^2$ to every squared distance between images and under low noise the random variation around that average is small, so the ranking of the nearest neighbours barely changes. Moreover, $q^*$ was chosen to minimize the MSE, not the classification error, so a different $q$ could give better accuracy.
 
 To check it, we look at the 5 nearest training images of 500 validation images in each experiment. `Same_as_clean_pct` is the percentage of those neighbours that are the same as with clean images, and `Correct_class_pct` is the percentage that belong to the same digit as the validation image. The second one is the most important, since kNN decides by the majority class of the neighbours.
 

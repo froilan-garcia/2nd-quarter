@@ -181,8 +181,7 @@ become 0 and values above 255 become 255. This has a side effect. In the
 background, where the clean value is 0, every negative noise value is
 removed and only the positive ones remain. Table~\ref{tab:clipping} shows the
 consequences: the noise that really reaches the images has a positive mean and a
-standard deviation much smaller than $\sigma$. The theoretical values of
-Appendix~\ref{app:clipping} agree with these measurements.
+standard deviation much smaller than $\sigma$.
 
 \begin{table}[!htbp]
   \centering
@@ -536,50 +535,6 @@ content.
 % ==================================================================
 \clearpage
 \appendix
-\section{The noise after clipping}\label{app:clipping}
-
-Let $x$ be the clean value of a pixel, $\varepsilon\sim\mathcal{N}(0,\sigma^2)$ and
-$x^*=\min(\max(x+\varepsilon,0),255)$. The noise that is actually added is
-$D=x^*-x$, a \emph{censored} normal variable: it equals $-x$ when the pixel is
-clipped at 0, $255-x$ when it is clipped at 255, and $\varepsilon$ otherwise. Let
-$\alpha=-x/\sigma$, $\beta=(255-x)/\sigma$, and let $\phi$ and $\Phi$ be the density
-and the distribution function of the standard normal. The two tails have probabilities
-$P(D=-x)=\Phi(\alpha)$ and $P(D=255-x)=1-\Phi(\beta)$. Using
-\[
-  \int_\alpha^\beta z\,\phi(z)\,dz=\phi(\alpha)-\phi(\beta),\qquad
-  \int_\alpha^\beta z^2\phi(z)\,dz=\Phi(\beta)-\Phi(\alpha)-\beta\phi(\beta)+\alpha\phi(\alpha),
-\]
-and adding the two tails and the interior,
-\begin{align}
-  E[D] &= \sigma\left[\alpha\,\Phi(\alpha)+\beta\,(1-\Phi(\beta))+\phi(\alpha)-\phi(\beta)\right],\\
-  E[D^2] &= \sigma^2\left[\alpha^2\Phi(\alpha)+\beta^2(1-\Phi(\beta))+\Phi(\beta)-\Phi(\alpha)-\beta\phi(\beta)+\alpha\phi(\alpha)\right].
-\end{align}
-For a background pixel ($x=0$) when $\sigma$ is small compared with 255, they
-become $E[D]\approx\sigma/\sqrt{2\pi}$ and $E[D^2]\approx\sigma^2/2$: the
-background receives about half of the squared error that $\sigma^2$ suggests.
-
-Averaging both formulas over the clean pixels gives the theoretical values of
-Table~\ref{tab:theory}; the simulated ones come from the notebook \nb{2.2, 3.3}. $E[D^2]$ is the expected MSE of the noisy images.
-
-\begin{table}[!htbp]
-  \centering
-  \caption{Theoretical and simulated noise after clipping (mean on the training
-  set, MSE on the validation set).}
-  \label{tab:theory}
-  \small
-  \begin{tabular}{rcccc}
-    \toprule
-    & \multicolumn{2}{c}{Mean} & \multicolumn{2}{c}{MSE of the noisy images} \\
-    \cmidrule(lr){2-3}\cmidrule(lr){4-5}
-    $\sigma$ & theory & simulated & theory & simulated \\
-    \midrule
-    25  & 7.43  & 7.43  & 339.93  & 339.62 \\
-    75  & 22.15 & 22.13 & 2919.70 & 2917.77 \\
-    150 & 42.21 & 42.24 & 9511.05 & 9504.37 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
 \section{Why PCA removes noise}\label{app:pca}
 
 Ignore the clipping and write $\mathbf{x}^*=\mathbf{x}+\bm\varepsilon$, with
@@ -654,9 +609,7 @@ small to be considered an improvement or a loss.
 
 \section{Reproducibility}
 
-All the results come from the notebook, except the theoretical values of
-Table~\ref{tab:theory}, which come from the formulas of Appendix~\ref{app:clipping}.
-The full version needs only the file \texttt{MNIST.RData}; the light one also needs
+All the results come from the notebook. The full version needs only the file \texttt{MNIST.RData}; the light one also needs
 \texttt{part4\_results.RData}. We used R 4.6.1 with the packages \texttt{MASS},
 \texttt{class} and \texttt{rpart}. The seed \texttt{100601719} is set before
 splitting the data, before generating the noise, and before tuning and testing kNN in each
@@ -665,6 +618,7 @@ The five trees (\texttt{minsplit}/\texttt{maxdepth}/\texttt{cp}) are 2/30/0,
 5/30/0.0005, 10/25/0.001, 20/20/0.003 and 40/15/0.005. The complete list of
 parameters is in the notebook \nb{Part 6}.
 
+\clearpage
 \section{Confusion matrices of kNN}\label{app:cm}
 
 Rows are the true digits and columns the predicted ones (test set). The
