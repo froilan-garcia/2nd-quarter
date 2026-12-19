@@ -70,6 +70,7 @@ Some significant observations about this dataset are that the length of `y_MNIST
 Moreover, pixel values are integers between 0 and 255, and the data are very sparse: about 81% of all pixel intensity values are 0 (black background), and 67 of the 784 pixels are always 0 in the whole dataset (image borders). These pixels carry no information, which already suggests that the effective dimension of the data is much lower than 784, we will come back to this in part 3.
 
 Now, we split the dataset into training, validation and test sets using a **10% / 10% / 80%** partition, since we have a large dataset:
+
 ```{r}
 set.seed(100601719)
 n = nrow(x_MNIST)
@@ -93,7 +94,7 @@ c(train = length(y_train), val = length(y_val), test = length(y_test))
 
 This split results in $n_\text{train} = 6,000$ training observations, $n_\text{val} = 6,000$ validation observations and $n_\text{test} = 48,000$ test observations. Since the dataset is large, we use a single validation set for hyperparameter tuning instead of K-fold cross-validation, which would be much more expensive.
 
-We chose these proportions for three reasons. First, the training set has about 600 images per digit (see 1.3), which is enough for non-parametric classifiers such as kNN and decision trees. It also keeps the computational cost low, since kNN must compute the distance from each new image to every training image. Moreover, the observation-to-feature ratio is $n_\text{train}/p = 6000/784 \approx 7.65$: we have many more observations than variables, so the principal components (the eigenvectors of the $784 \times 784$ sample covariance matrix) can be estimated reliably from the training set alone. Second, 6,000 validation images ($\approx$ 600 per digit) give a stable choice of hyperparameters. Finally, 48,000 test images give a very precise estimate of the final performance: for an accuracy around 0.9, its standard error is $\sqrt{0.9 \cdot 0.1 / 48000} \approx 0.0014$ (formula in the appendix of the report). 
+We chose these proportions for three reasons. First, the training set has about 600 images per digit (we check it in 1.3), which is enough for non-parametric classifiers such as kNN and decision trees. It also keeps the computational cost low, since kNN must compute the distance from each new image to every training image. Moreover, the observation-to-feature ratio is $n_\text{train}/p = 6000/784 \approx 7.65$: we have many more observations than variables, so the principal components (the eigenvectors of the $784 \times 784$ sample covariance matrix) can be estimated reliably from the training set alone. Second, 6,000 validation images ($\approx$ 600 per digit) give a stable choice of hyperparameters. Finally, 48,000 test images give a very precise estimate of the final performance: for an accuracy around 0.9, its standard error is $\sqrt{0.9 \cdot 0.1 / 48000} \approx 0.0014$ (formula in the appendix of the report). 
 
 Some of these reasons were obvious after trying at first a partition of the dataset into 70% training, 15% validation and 15% test, which proved to be very computationally expensive when we had to run kNN and Decision Trees.
 
@@ -137,9 +138,9 @@ In the code, we created a $5 \times 10$ grid to display 5 representative trainin
 
 Each observation $i$ is a two-dimensional grayscale pixel matrix $\mathbf{M}_i \in \mathbb{R}^{28 \times 28}$ with entries in $[0, 255]$, which is flattened row-by-row into a $p$-dimensional realization $\underline{x}_i = (x_{i1}, x_{i2}, ..., x_{i,784})^T \in \mathbb{R}^{784}$ and stored transposed as the $i$-th row $\underline{x}_i^T$ of the data matrix $\mathbf{X} \in \mathbb{R}^{n \times 784}$, while reshaping $\underline{x}_i$ back into a $28 \times 28$ matrix inverts this mapping.
 
-**Within-class variability.** The same digit is written in very different ways. Some 1s are a single stroke, while the one in row 2 has a horizontal base. Most 2s end in a straight stroke, while the one in row 5 has a lower loop. The slant angle also changes (the 1 in row 5 is much more inclined than the others), and so does the thickness (the 3 in row 2 is thin, while the 8 in row 2 is almost a solid blob). These stylistic, geometric, and thickness variations mean that observations belonging to the same class cannot be reduced to a single pattern.
+**Within-class variability.** Across the rows of the same digit columns, the same digit is written in very different ways. Some 1s are a single stroke, while the one in row 2 has a horizontal base. Most 2s end in a straight stroke, while the one in row 5 has a lower loop. The inclination angle also changes (the 1 in row 5 is much more inclined than the others), and so does the thickness (the 3 in row 2 is thin, while the 8 in row 2 is almost a solid blob). These stylistic, geometric, and thickness variations mean that observations belonging to the same class cannot be reduced to a single pattern.
 
-**Similarities between classes.**  The pairs 1 and 7 (shared vertical/sloped line), 0 and 6 (shared rounded lower loop), 5 and 8 (shared curved upper and lower segments), and 4 and 9 (shared upper loop and right vertical stem) are very similar and share common strokes. Since their ink occupies overlapping central pixels, realizations of different classes can have small Euclidean distances, and this can cause trouble: kNN, which we will use later, classifies by Euclidean distance, so these pairs are likely to be confused.
+**Similarities between different classes.**  The pairs 1 and 7 (shared vertical/sloped line), 0 and 6 (shared rounded lower loop), 5 and 8 (shared curved upper and lower segments), and 4 and 9 (shared upper loop and right vertical stem) are very similar and share common strokes. Since their ink occupies overlapping central pixels, realizations of different classes can have small Euclidean distances, and this can cause trouble: kNN, which we will use later, classifies by Euclidean distance, so these pairs are likely to be confused.
 
 
 ## 1.3 Class distribution
@@ -385,7 +386,7 @@ par(mfrow = c(1, 1))
 
 ```
 
-In the clean images (the ones with $\sigma=0$), we can see that the digits are well-defined and that their intensity ($x_{ij} \gg 0$) is well-contrasted against a uniform black background ($x_{ij} = 0$). As $\sigma$ increases, the noise we were requested to add begins to brighten the background pixels and to mask the strokes of the digits, and this makes it difficult to distinguish between the lines and the background.
+In the clean images (the ones with $\sigma=0$), we can see that the digits are well defined and that their intensity ($x_{ij} \gg 0$) is well contrasted against a uniform black background ($x_{ij} = 0$). As $\sigma$ increases, the noise we were requested to add begins to brighten the background pixels and to mask the strokes of the digits, and this makes it difficult to distinguish between the lines and the background.
 
 For the low noise level, we can see how there is a light granulation across the black background, which is spread uniformly over the whole background, as expected from $\boldsymbol{\Sigma} = \sigma^2\mathbf{I}_{784}$; however, every digit is clearly identifiable. For the medium noise level, we chose a $\sigma$ comparable to the standard deviation of the clean pixels, so we start to have a greater granulation of the black background; however, the digits are still recognizable. Finally, for the high noise level, the noise dominates the original pixel intensities and makes the high-intensity noisy pixels cover the whole grid; although we can still recognize the digits (we already know what to look for from the previous noise levels), an observer who only sees these five grids may not recognize the digits that were visually similar (like the 1 and the 7 or the 4 and the 9).
 
@@ -441,9 +442,9 @@ legend("bottomright", col = cols, lty = 2, pch = 19, bty = "n", legend = paste0(
 grid()
 ```
 
-PCA was fitted only on the training data (to prevent data leakage) with `center = TRUE` and `scale. = FALSE`, matching the reconstruction formula $\hat{\mathbf{x}}^*_{(q)} = \boldsymbol{\mu} + \mathbf{P}_q \mathbf{P}_q^\top (\mathbf{x}^* - \boldsymbol{\mu})$. Furthermore, we do not scale because all pixels share the same units, and because 113 border pixels are constant in the training set (standard deviation 0), so scaling would require dividing by zero. Nearly constant pixels would also have their noise amplified. 
+We fitted PCA only on the training data (to prevent data leakage) with `center = TRUE` and `scale. = FALSE`, matching the reconstruction formula $\hat{\mathbf{x}}^*_{(q)} = \boldsymbol{\mu} + \mathbf{P}_q \mathbf{P}_q^\top (\mathbf{x}^* - \boldsymbol{\mu})$. Furthermore, we do not scale because all pixels share the same units, and because 113 border pixels are constant in the training set (standard deviation 0), so scaling would require dividing by zero. Nearly constant pixels would also have their noise amplified. 
 
-To explain 80%, 90% and 95% of the variance, we need 43, 86 and 150 components respectively. We can see that 95% of the variance is captured by just 150 of the 784 dimensions because digit strokes are spatially correlated while border pixels have near-zero variance. These are the numbers of components needed for **dimensionality reduction**. They are not necessarily the best numbers for **reconstructing noisy images**, which we choose separately in 3.3.
+To explain 80%, 90% and 95% of the variance, we need 43, 86 and 150 components respectively. We can see that 95% of the variance is captured by just 150 of the 784 dimensions because digit strokes are spatially correlated while border pixels have near-zero variance. These are the numbers of components needed for **dimensionality reduction**, but they are not necessarily the best numbers for **reconstructing noisy images** and we will choose them separately in 3.3.
 
 
 ## 3.2 Reconstructed images
@@ -458,6 +459,8 @@ To include values motivated by the explained-variance analysis we used the thres
 # variance explained by the extreme values of the grid
 round(100*cpve[c(10, 400)], 1)
 ```
+
+PCA denoising is a noise-reduction technique that projects noisy data onto the top q principal components learned from the clean training set and reconstructs it back into the original pixel space by removing the components of low variance, which are assumed to be mostly random noise. It works because the structured signal tends to concentrate most of the variance in a few dominant components, while the random noise distributes a smaller variance isotropically in all 784 directions.
 
 We have to estimate $\boldsymbol{\mu}$ and $\mathbf{P}_q$ only on the clean training set and reuse them without refitting to prevent data leakage. With this technique, to reconstruct images using different values of $q$ first we need to center the data $\mathbf{x}^*$ using the training mean $$\tilde{\mathbf{x}}^* = \mathbf{x}^* - \boldsymbol{\mu}, $$ and project data onto the $q$-dimensional principal subspace $$ \mathbf{z}^*_q = \mathbf{P}^\top_q (\mathbf{x}^* - \boldsymbol{\mu}). $$ Then, we have to map the reduced representation back to the original feature space and add the mean back: $$ \hat{\mathbf{x}}^*_{(q)} = \boldsymbol{\mu} + \mathbf{P}_q \mathbf{z}_q^* $$ and clip the result to $[0, 255]$.
 
@@ -639,15 +642,15 @@ The main modelling choices and the hyperparameters are:
 
 > *Train and evaluate the classifiers under the following conditions: clean images, noisy images, PCA-reconstructed images. Use at least the low and high noise settings. Clearly describe how the training, validation and test data are processed in each experiment.*
 
-Across all experiments, we use the same train/validation/test partition. We use the 10/10/80 split we already calculated and a small hyperparameter grid for each classifier: $k \in \{1, 5, 9, 13, 17\}$ for kNN and five tree configurations, from a fully grown tree to a strongly constrained one.
+Across all experiments, we use the same 10/10/80 train/validation/test partition we had and a small hyperparameter grid for each classifier: five values of $k$ (1, 5, 9, 13, and 17) for kNN, and five tree configurations (from a fully grown tree to a strongly constrained one).
 
-As we already said, we do not need to standardize because all of the pixel intensities belong to the same interval $[0, 255]$ and the clean border pixels have zero variance. We evaluate the classifiers under five experimental conditions:
+As we already said, we do not need to standardize the predictors because all of the pixel intensities belong to the same interval $[0, 255]$ and the clean border pixels have zero variance. We evaluated the classifiers under five experimental conditions:
 
-* Clean image: both classifiers are trained on the raw clean training matrix ($\mathbf{X}_{\text{train}}$), the hyperparameters are tuned on the clean validation set ($\mathbf{X}_{\text{val}}$), and evaluated once on the clean test set ($\mathbf{X}_{\text{test}}$).
+* Clean images: we trained both classifiers on the raw clean training matrix, tuned the hyperparameters on the clean validation set, and evaluated once on the clean test set.
 
-* Noisy images: for low and high noise levels, models are trained on noisy training images ($\mathbf{X}^*_{\text{train}}$), tuned on noisy validation images ($\mathbf{X}^*_{\text{val}}$), and evaluated on noisy test images ($\mathbf{X}^*_{\text{test}}$).
+* Noisy images: for low and high noise levels, we trained the models on the noisy training images, tuned them on the noisy validation set ($\mathbf{X}^*_{\text{val}}$), and evaluated only once on the noisy test set.
 
-* PCA-reconstructed images: For each noise level, the noisy training, validation, and test splits are centered using the clean training mean $\boldsymbol{\mu}$, projected onto the first $q^*(\sigma)$ eigenvectors $\mathbf{P}_{q^*(\sigma)}$ fitted exclusively on $\mathbf{X}_{\text{train}}$, reconstructed back to pixel space, and clipped to $[0, 255]$. $q^*(\sigma)$ (400 for low noise, 43 for high noise) is the value selected by minimizing the validation MSE in 3.3, which is different from the number of components needed to explain 80%, 90% and 95% of the variance in Section 3.1 (43, 86 and 150). Models are then trained on $\hat{\mathbf{X}}^*_{\text{train},(q^*)}$, tuned on $\hat{\mathbf{X}}^*_{\text{val},(q^*)}$, and evaluated once on $\hat{\mathbf{X}}^*_{\text{test},(q^*)}$.
+* PCA-reconstructed images: for each noise level, we centered the noisy training, validation, and test splits using the clean training mean, projected onto the top principal components learned from the clean training set, reconstructed back to pixel space, and clipped to [0, 255]. The values selected by minimizing the MSE in 3.3 were 400 components for low noise and 43 for high noise, which is different from the number of components needed to explain 80%, 90% and 95% of the variance that we obtained. Then, we trained the models on the reconstructed training images, tuned them on the reconstructed validation set, and evaluated once on the reconstructed test set.
 
 ```{r}
 library(class) # KNN
@@ -880,7 +883,7 @@ The 10 digit classes are balanced, so Accuracy$_\text{test}$ and Macro-Recall ar
   - Under **low noise** ($\sigma = 25$), kNN barely changes (93.6% $\rightarrow$ 93.4%), while the tree loses about 6 points (79.4% $\rightarrow$ 73.8%), since each split depends on a single pixel. PCA reconstruction with $q^* = 400$ brings almost no gain for kNN (93.6%) and even slightly hurts the tree (73.6%).
   - Under **high noise** ($\sigma = 150$), kNN drops to 73.9% and the tree to 32.6%, still well above random guessing (10%). PCA reconstruction with $q^* = 43$ produces a large recovery: kNN rises to 88.2% and the tree doubles its accuracy to 66.4%.
   
-* **Why macro metrics matter:** under high noise, kNN predicts the digit 1 for 11,120 of the 48,000 test images (about twice its true frequency), so its Macro-Precision (0.795) is clearly higher than its Macro-Recall (0.733). After PCA, the predictions of 1 fall to 6,413 and both metrics are balanced again (0.887 and 0.880). Accuracy alone would hide this behaviour.
+* **Why macro metrics matter:** under high noise, kNN predicts the digit 1 for 11,120 of the 48,000 test images (about twice its true frequency), so its Macro-Precision (0.795) is clearly higher than its Macro-Recall (0.733). After PCA, the predictions of 1 fall to 6,413 and both metrics are balanced again (0.887 and 0.880). Accuracy alone would hide this behavior.
 
 * **Confusion matrix structure:** with clean and low-noise images, the diagonal entries dominate and the pairs 4–9, 7–9 and 3–5 are among the four most confused ones for both classifiers. Under high noise, the most frequent errors of kNN are 1–2 and 1–8, digits that do not look alike, so they are caused by the noise rather than by the shape of the digits. After PCA denoising, the similar pairs (4–9, 7–9, 3–5 and 3–8) are again the most confused ones for both classifiers.
 
@@ -1029,7 +1032,8 @@ The notebook runs from beginning to end and contains all the code needed to repr
 | Element | Value |
 |:--|:--|
 | Seed of the data split, the noise, the examples in 2.3 and kNN (random ties) | `100601719` |
-| Seed of the representative images in 1.2 | `1006016719` |
+<!--| Seed of the representative images in 1.2 | `1006016719` |--> 
+
 | Training / validation / test | 6,000 / 6,000 / 48,000 images (10% / 10% / 80%) |
 | Noise levels | $\sigma$ = 25 (low), 75 (medium), 150 (high) |
 | Components compared in 3.3 | $q$ = 10, 43, 86, 150, 400 |
