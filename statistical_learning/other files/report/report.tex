@@ -612,7 +612,7 @@ accuracy is $\sum_c n_{cc}/n_\text{test}$, and for each digit $c$
   \text{Recall}_c=\frac{n_{cc}}{\sum_\ell n_{c\ell}},\qquad
   \text{F1}_c=\frac{2\,\text{Precision}_c\,\text{Recall}_c}{\text{Precision}_c+\text{Recall}_c}.
 \]
-Precision answers ``when the model says $c$, how often is it right?'', and recall
+Precision answers ``when the model says $c$, how often is it right?'', and recall (TPR)
 ``how many images of $c$ does it find?''. The macro metrics are the averages over the
 ten digits.
 
@@ -626,8 +626,8 @@ standard error is its square root:
   \sqrt{\frac{0.9\cdot0.1}{48000}}\approx0.0014 .
 \end{equation}
 Replacing $p$ with the accuracies under low noise gives 0.0011 for kNN (0.934) and
-0.0020 for the tree (0.738). PCA changes both by about 0.002, so these changes are too
-small to be considered an improvement or a loss.
+0.0020 for the tree (0.738). PCA changes both by about 0.002, which is similar to
+these standard errors, so we do not consider these changes a clear improvement or loss.
 
 \section{Reproducibility}
 
