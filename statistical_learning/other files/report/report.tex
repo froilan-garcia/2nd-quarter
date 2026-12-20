@@ -22,8 +22,6 @@
 \setlength{\parskip}{0.35em}
 \setlength{\parindent}{0pt}
 
-% Reference to a section of the notebook
-\newcommand{\nb}[1]{{\small\textcolor{black!60}{[Notebook #1]}}}
 % Key message of a section
 \newcommand{\keymsg}[1]{\par\smallskip\noindent
   \colorbox{black!7}{\parbox{\dimexpr\linewidth-2\fboxsep}{\textbf{Key message.} #1}}\par\smallskip}
@@ -82,14 +80,13 @@ classifiers when the noise is strong enough to confuse them.
 about 1.5 hours, because it trains all the classifiers. To avoid the wait,
 \texttt{assignment-1-light.zip} contains a light copy that loads the results of that
 training. This report explains what we did and
-what the results mean, and the marks \nb{3.3} point to the section of the
-notebook where each result is computed. The mathematical derivations are in the
+what the results mean. The mathematical derivations are in the
 appendices.
 
 % ==================================================================
 \section{Data and experimental design}\label{sec:data}
 
-\subsection{The images \nb{1.1--1.3}}
+\subsection{The images}
 
 MNIST contains 60{,}000 grayscale images of the digits 0--9. Each one has
 $28\times28$ pixels with integer intensities from 0 (black) to 255 (white), and is
@@ -114,7 +111,7 @@ like these.
   \label{fig:digits}
 \end{figure}
 
-\subsection{Splitting the data \nb{1.1, 5.1}}
+\subsection{Splitting the data}
 
 We split the data only once and use the same split in every experiment: 6{,}000
 images for training, 6{,}000 for validation and 48{,}000 for testing
@@ -154,7 +151,7 @@ the test set is used only for the final evaluation.
 it reaches the image: clipping to $[0,255]$ makes it smaller and the images
 brighter.}
 
-\subsection{The noise model \nb{2.1--2.2}}
+\subsection{The noise model}
 
 We add to every image an independent noise vector:
 \[
@@ -175,7 +172,7 @@ the clean training pixels, 78.5:
   \item \textbf{High}, $\sigma=150$: about twice the signal.
 \end{itemize}
 
-\subsection{What the noise does to the images \nb{2.2--2.3}}
+\subsection{What the noise does to the images}
 
 Noisy pixels can fall outside the valid range, so we clip them: negative values
 become 0 and values above 255 become 255. This has a side effect. In the
@@ -218,7 +215,7 @@ similar digits, such as 4 and 9, become difficult to tell apart.
 \keymsg{Using more components is not always better. The best number decreases as
 the noise increases: 400, 86 and 43.}
 
-\subsection{How many components describe the digits? \nb{3.1}}
+\subsection{How many components describe the digits?}
 
 We fit PCA on the clean training images. We centre the pixels but do not scale
 them: they all share the same units, and 113 of them are constant in the
@@ -230,7 +227,7 @@ These are the numbers needed to \emph{represent} the clean digits with fewer
 dimensions. The number needed to \emph{clean} a noisy image is a different
 question, which we answer by measuring the reconstruction error.
 
-\subsection{Reconstructing the noisy images \nb{3.2--3.3}}
+\subsection{Reconstructing the noisy images}
 
 To clean a noisy image, we subtract the training mean $\bm\mu$, keep only its first
 $q$ components, and add the mean back:
@@ -289,7 +286,7 @@ MSE (2379.9) is larger than that of the low-noise images without any treatment
   \label{fig:recon}
 \end{figure}
 
-\subsection{Why does the best $q$ change? \nb{3.4, 5.4}}
+\subsection{Why does the best $q$ change?}
 
 \textbf{Interpretation.} Each component that we keep has a benefit and a cost: it
 recovers a part of the digit, but it also lets in a part of the noise. The benefit
@@ -312,7 +309,7 @@ is an approximation.
 \keymsg{PCA denoising helps a lot under high noise and does not help under low
 noise. kNN is better than the tree in every condition.}
 
-\subsection{Two very different classifiers \nb{4.1}}
+\subsection{Two very different classifiers}
 
 \textbf{k-nearest neighbours} compares whole images. It finds the $k$ training
 images closest to the new one (Euclidean distance) and chooses the most frequent
@@ -325,7 +322,7 @@ the minimum number of images needed to split a node (\texttt{minsplit}), the
 maximum depth (\texttt{maxdepth}) and the minimum improvement that a split must
 bring (\texttt{cp}).
 
-\subsection{Five experiments \nb{4.2}}
+\subsection{Five experiments}
 
 We train, tune and test both classifiers on five versions of the same images:
 \textbf{clean}; \textbf{noisy} with low and high noise; and
@@ -350,7 +347,7 @@ simpler one (78.2\% vs.\ 79.6\% validation accuracy on clean images), a sign of 
   \label{fig:knnval}
 \end{figure}
 
-\subsection{Test results \nb{4.3}}
+\subsection{Test results}
 
 Besides the accuracy, we report the macro-averaged precision, recall and F1. They
 give the same weight to the ten digits, so they reveal whether a classifier fails
@@ -411,7 +408,7 @@ alike. The accuracy does not show this problem, but the gap between precision
 % ==================================================================
 \section{Discussion}\label{sec:discussion}
 
-\subsection{Does PCA denoising improve the classification? \nb{5.2}}
+\subsection{Does PCA denoising improve the classification?}
 
 It depends on the noise. The interesting case is low noise: PCA reduces the MSE by
 35\%, so the images are clearly better, and yet kNN does not improve. A better
@@ -446,7 +443,7 @@ pixel, while kNN combines the 784 pixels in one distance. After PCA, every pixel
 is rebuilt from $q^*$ components that summarise the whole image, so a single corrupted
 pixel matters less.
 
-\subsection{Avoiding data leakage \nb{5.1}}
+\subsection{Avoiding data leakage}
 
 Leakage happens when information from the validation or test images is used to
 build the model, and it makes the results too optimistic. These were the risks and
@@ -465,7 +462,7 @@ If we had used the test set to take any decision, its error would no longer
 describe what happens with new images. The validation and test accuracies differ by
 at most 1.2 points, so the tuning did not overfit the validation set either.
 
-\subsection{Limitations and extensions \nb{5.3}}
+\subsection{Limitations and extensions}
 
 \textbf{The noise model is simple.} Real images can be blurred, scratched or
 smudged, which affects neighbouring pixels together; they can have dead pixels,
@@ -556,8 +553,7 @@ and remove the rest, we add the errors of all of them. With $p=784$,
   +\underbrace{q\,\sigma^2}_{\text{kept noise (variance)}}\Bigg).
 \end{equation}
 The best number of components is therefore
-the number of eigenvalues larger than $\sigma^2$ (Figure~\ref{fig:eigen})
-\nb{5.4}: 252 for $\sigma=25$, 75 for $\sigma=75$ and 30 for $\sigma=150$.
+the number of eigenvalues larger than $\sigma^2$ (Figure~\ref{fig:eigen}): 252 for $\sigma=25$, 75 for $\sigma=75$ and 30 for $\sigma=150$.
 
 \begin{figure}[!htbp]
   \centering
@@ -638,13 +634,13 @@ splitting the data, before generating the noise, and before tuning and testing k
 experiment, because it breaks ties at random; Figure~\ref{fig:digits} uses the seed \texttt{1006016719}.
 The five trees (\texttt{minsplit}/\texttt{maxdepth}/\texttt{cp}) are 2/30/0,
 5/30/0.0005, 10/25/0.001, 20/20/0.003 and 40/15/0.005. The complete list of
-parameters is in the notebook \nb{Part 6}.
+parameters is in the notebook.
 
 \clearpage
 \section{Confusion matrices of kNN}\label{app:cm}
 
 Rows are the true digits and columns the predicted ones (test set). The
-notebook contains the matrices of all the experiments \nb{4.3}.
+notebook contains the matrices of all the experiments.
 
 \begin{table}[!htbp]
   \centering
