@@ -77,10 +77,11 @@ the notebook:
 a good choice of $q$, it reduces the error of the images at every noise level, yet it only helps the
 classifiers when the noise is strong enough to confuse them.
 
-\textbf{How to read this report.} The notebook contains all the
-code, tables and figures. We deliver it in two versions with the same content:
-\texttt{assignment1\_full.Rmd} trains all the classifiers, which takes about 1.5
-hours, and \texttt{assignment1\_light.Rmd} loads the results of that training. This report explains what we did and
+\textbf{How to read this report.} The notebook,
+\texttt{assignment-1.Rmd}, contains all the code, tables and figures. Running it takes
+about 1.5 hours, because it trains all the classifiers. To avoid the wait,
+\texttt{assignment-1-light.zip} contains a light copy that loads the results of that
+training. This report explains what we did and
 what the results mean, and the marks \nb{3.3} point to the section of the
 notebook where each result is computed. The mathematical derivations are in the
 appendices.
@@ -537,24 +538,24 @@ content.
 \appendix
 \section{Why PCA removes noise}\label{app:pca}
 
-Ignore the clipping and write $\mathbf{x}^*=\mathbf{x}+\bm\varepsilon$, with
-$\bm\varepsilon$ independent of $\mathbf{x}$. The error of the reconstruction is
-\begin{equation}
-  \hat{\mathbf{x}}^*_{(q)}-\mathbf{x}
-  = -\left(\mathbf{I}-\mathbf{P}_q\mathbf{P}_q^\top\right)(\mathbf{x}-\bm\mu)
-    + \mathbf{P}_q\mathbf{P}_q^\top\bm\varepsilon .
-\end{equation}
-The first term is the part of the digit that we discard. Its expected squared norm is
-$\sum_{k>q}\lambda_k$, where $\lambda_k$ is the variance of the $k$-th component. The
-second is the noise that we keep, with
-$E\left[\|\mathbf{P}_q\mathbf{P}_q^\top\bm\varepsilon\|^2\right]=\sigma^2\,\mathrm{tr}(\mathbf{P}_q\mathbf{P}_q^\top)=q\,\sigma^2$.
-The two terms are orthogonal, so, with $p=784$,
+Ignore the clipping and look at a single component. Let $z_k$ be the value of
+the $k$-th component of a clean, centred image. Its mean is 0 and its variance is the
+eigenvalue $\lambda_k$, so $E[z_k^2]=\lambda_k$. In the noisy image we observe
+$z_k+e_k$. The noise has variance $\sigma^2$ in every direction, so
+$e_k\sim\mathcal{N}(0,\sigma^2)$. We have two options:
+\begin{itemize}\setlength\itemsep{0pt}
+  \item \textbf{Keep the component.} We use $z_k+e_k$, so the error is $e_k$ and its
+  mean square is $\sigma^2$.
+  \item \textbf{Remove the component.} We use 0, so the error is $z_k$ and its mean
+  square is $\lambda_k$.
+\end{itemize}
+Keeping it is better only if $\lambda_k>\sigma^2$. If we keep the first $q$ components
+and remove the rest, we add the errors of all of them. With $p=784$,
 \begin{equation}
   E\left[\text{MSE}(q)\right]=\frac{1}{p}\Bigg(\underbrace{\sum_{k>q}\lambda_k}_{\text{lost signal (bias)}}
   +\underbrace{q\,\sigma^2}_{\text{kept noise (variance)}}\Bigg).
 \end{equation}
-Adding the $q$-th component changes the error by $(\sigma^2-\lambda_q)/p$, which is
-negative only if $\lambda_q>\sigma^2$. The best number of components is therefore
+The best number of components is therefore
 the number of eigenvalues larger than $\sigma^2$ (Figure~\ref{fig:eigen})
 \nb{5.4}: 252 for $\sigma=25$, 75 for $\sigma=75$ and 30 for $\sigma=150$.
 
@@ -568,14 +569,33 @@ the number of eigenvalues larger than $\sigma^2$ (Figure~\ref{fig:eigen})
 
 \section{Effect of the noise on the distances of kNN}\label{app:dist}
 
-Ignore the clipping again. Let $\mathbf{x}^*$ and $\mathbf{x}_i^*$ be two noisy images
-with independent noise and let $d=\|\mathbf{x}-\mathbf{x}_i\|$ be the distance between
-the clean ones. The difference of the two noise vectors has distribution
-$\mathcal{N}_p(\mathbf{0},2\sigma^2\mathbf{I})$, so
+Ignore the clipping again. kNN compares two images by adding the squared
+differences of their 784 pixels, so we first look at a single pixel. Let $a_j$ be
+the difference between two clean images $\mathbf{x}$ and $\mathbf{x}_i$ in pixel $j$. When both images have noise,
+the difference becomes $a_j+e_j$, where $e_j$ is the noise of one image minus the
+noise of the other. Both noises are independent with variance $\sigma^2$, so
+$e_j\sim\mathcal{N}(0,2\sigma^2)$. Expanding the square,
+\[
+  (a_j+e_j)^2=a_j^2+2a_je_j+e_j^2 .
+\]
+\textbf{Mean.} Since $E[e_j]=0$ and $E[e_j^2]=2\sigma^2$, the mean is
+$a_j^2+2\sigma^2$.
+
+\textbf{Variance.} For a normal variable with mean 0,
+$\mathrm{Var}(e_j^2)=2\,(2\sigma^2)^2=8\sigma^4$, and $e_j$ and $e_j^2$ are
+uncorrelated. The variance is therefore
+$4a_j^2\cdot 2\sigma^2+8\sigma^4=8\sigma^2a_j^2+8\sigma^4$.
+
+The noise is independent between pixels, so we can add the $p=784$ means and
+variances. With $d^2=\sum_j a_j^2$, the squared distance between the clean images,
 \begin{equation}
   E\left[\|\mathbf{x}^*-\mathbf{x}_i^*\|^2\right]=d^2+2p\,\sigma^2,\qquad
   \mathrm{Var}\left(\|\mathbf{x}^*-\mathbf{x}_i^*\|^2\right)=8p\,\sigma^4+8\sigma^2d^2 .
 \end{equation}
+This is a known result: a sum of squared normal variables with non-zero means
+follows, after dividing by their variance $2\sigma^2$, a non-central chi-squared
+distribution, and its mean and variance~\cite{chisq} give the same formulas.
+
 On average, the noise adds the same amount, $2p\sigma^2$, to all the distances, and
 this does not change which images are the closest. What changes the order is the
 variance, which grows with $\sigma$. This agrees with Table~\ref{tab:neigh}: the
@@ -597,8 +617,10 @@ Precision answers ``when the model says $c$, how often is it right?'', and recal
 ten digits.
 
 \textbf{Standard error of the accuracy.} Each test image is classified correctly or not, so
-the accuracy $\hat{p}$ is a proportion over $n_\text{test}$ images. If $p$ is the true
-probability of a correct answer, its standard error is
+the accuracy $\hat{p}$ is a proportion over $n_\text{test}$ images. If $p$ is the true probability of a correct answer, each image is a variable that is
+1 with probability $p$ and 0 otherwise, and its variance is $p(1-p)$. The variance of
+the average of $n_\text{test}$ independent images is $p(1-p)/n_\text{test}$, and the
+standard error is its square root:
 \begin{equation}
   \mathrm{SE}(\hat{p})=\sqrt{\frac{p(1-p)}{n_\text{test}}},\qquad\text{for example}\quad
   \sqrt{\frac{0.9\cdot0.1}{48000}}\approx0.0014 .
@@ -609,8 +631,8 @@ small to be considered an improvement or a loss.
 
 \section{Reproducibility}
 
-All the results come from the notebook. The full version needs only the file \texttt{MNIST.RData}; the light one also needs
-\texttt{part4\_results.RData}. We used R 4.6.1 with the packages \texttt{MASS},
+All the results come from the notebook. It needs only the file \texttt{MNIST.RData}; the light copy also needs
+\texttt{part4\_results.RData}, which is in the same zip file. We used R 4.6.1 with the packages \texttt{MASS},
 \texttt{class} and \texttt{rpart}. The seed \texttt{100601719} is set before
 splitting the data, before generating the noise, and before tuning and testing kNN in each
 experiment, because it breaks ties at random; Figure~\ref{fig:digits} uses the seed \texttt{1006016719}.
@@ -684,5 +706,15 @@ notebook contains the matrices of all the experiments \nb{4.3}.
     \bottomrule
   \end{tabular}
 \end{table}
+
+\begin{thebibliography}{9}
+\addcontentsline{toc}{section}{References}
+\raggedright
+\bibitem{notes} S.~Benítez. \emph{Statistical Learning}. Course slides, Master in
+Big Data Analytics, Universidad Carlos III de Madrid, 2026.
+\bibitem{chisq} Non-central chi-squared distribution. \emph{Encyclopedia of
+Mathematics}. \url{https://encyclopediaofmath.org/wiki/Non-central_chi-squared_distribution}
+(accessed 20 December 2026).
+\end{thebibliography}
 
 \end{document}

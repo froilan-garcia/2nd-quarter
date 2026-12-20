@@ -67,7 +67,7 @@ According to this dataset, $\mathbf{X} \in \mathbb{R}^{n \times p}$ (`x_MNIST`) 
 
 Some significant observations about this dataset are that the length of `y_MNIST` is 60,000, which is the same as the number of rows ($n$) in $\mathbf{X}$, and the number of variables ($p$) verifies $28 \times 28 = 784$. Also, `x_MNIST` and `y_MNIST` contain 0 `NA` entries, so we do not need to make any imputations. Moreover, $x_{ij}$ takes values between 0 and 255 while $y_i$ takes integer values between 0 and 9.
 
-Moreover, pixel values are integers between 0 and 255, and the data are very sparse: about 81% of all pixel intensity values are 0 (black background), and 67 of the 784 pixels are always 0 in the whole dataset (image borders). These pixels carry no information, which already suggests that the effective dimension of the data is much lower than 784, we will come back to this in part 3.
+Moreover, pixel values are integers between 0 and 255, and the data are very sparse: about 81% of all pixel intensity values are 0 (black background), and 67 of the 784 pixels are always 0 in the whole dataset (image borders). These pixels carry no information, which already suggests that the effective dimension of the data is much lower than 784; we will come back to this in part 3.
 
 Now, we split the dataset into training, validation and test sets using a **10% / 10% / 80%** partition, since we have a large dataset:
 
@@ -291,7 +291,7 @@ names(x_test_noisy) <- noise_levels
 
 > *Note on the reproducibility. We used the seed `100601719` before generating the noisy datasets to ensure reproducibility. We place it outside `add_noise()` because if it was inside, every call would restart the random number generator from the same state, and the training, validation and test sets would share the same noise sequence. With a single seed, the noise is independent across data splits and across observations.*
 
-In order to explain how pixel values are handled if adding noise produces values outside the valid image range, we need to remember that pixel intensities take values between 0 and 255, but a gaussian random variable $\varepsilon_{ij} \sim \mathcal{N}(0, \sigma^2)$ can take values in the domain $(-\infty, +\infty)$. This means that pixels with $x_{ij}=0$ that receive a negative noise become negative (and out of the range), and pixels with $x_{ij} = 255$ that receive a positive noise become even greater (and out of the range). To ensure that every noisy observation remains in the range $[0, 255]$ we limited each value individually: 
+In order to explain how pixel values are handled if adding noise produces values outside the valid image range, we need to remember that pixel intensities take values between 0 and 255, but a Gaussian random variable $\varepsilon_{ij} \sim \mathcal{N}(0, \sigma^2)$ can take values in the domain $(-\infty, +\infty)$. This means that pixels with $x_{ij}=0$ that receive a negative noise become negative (and out of the range), and pixels with $x_{ij} = 255$ that receive a positive noise become even greater (and out of the range). To ensure that every noisy observation remains in the range $[0, 255]$ we limited each value individually: 
 $$ x_{ij}^* = \min \left( \max (x_{ij}+\varepsilon_{ij}, \ 0), \ 255 \right) $$
 for $i = 1, ..., n$ and $j = 1, ..., 784$.
 
@@ -688,7 +688,7 @@ k_grid = c(1, 5, 9, 13, 17)
 dt_grid = data.frame(minsplit = c(2, 5, 10, 20, 40), maxdepth = c(30, 30, 25, 20, 15), cp = c(0, 0.0005, 0.001, 0.003, 0.005))
 ```
 
-```{r part4-training, eval=FALSE}
+```{r part4-training}
 summary_df = data.frame()
 val_results = data.frame()
 test_outputs = list()
@@ -783,11 +783,6 @@ for (exp in names(experiments)) {
   ))
 }
 
-print(summary_df, row.names = FALSE)
-```
-
-```{r, echo=FALSE}
-load("part4_results.RData")
 print(summary_df, row.names = FALSE)
 ```
 
@@ -1037,8 +1032,7 @@ The notebook runs from beginning to end and contains all the code needed to repr
 | Element | Value |
 |:--|:--|
 | Seed of the data split, the noise, the examples in 2.3 and kNN (random ties) | `100601719` |
-<!--| Seed of the representative images in 1.2 | `1006016719` |--> 
-
+| Seed of the representative images in 1.2 | `1006016719` |
 | Training / validation / test | 6,000 / 6,000 / 48,000 images (10% / 10% / 80%) |
 | Noise levels | $\sigma$ = 25 (low), 75 (medium), 150 (high) |
 | Components compared in 3.3 | $q$ = 10, 43, 86, 150, 400 |
