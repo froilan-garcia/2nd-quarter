@@ -3,6 +3,7 @@ Group members: [names]
 
 1. AI tools used
    - Claude (Anthropic)
+   - Gemini (Google)
 
 2. Uses
 
@@ -20,6 +21,78 @@ Group members: [names]
    Output summary: ...
    Our evaluation / changes: ...
 
+   Example 2 (with Gemini Neon)
+   Prompt: 
+      # CONTEXT
+      I have to make the assignment 1, whose instructions via a pdf file are found in the Gemini Notebook attached. To do so I am uploading the Notebook, which contains some tutorials provided by the teacher and the lecture notes (be faithful to them). The file a1 contains the jupyter notebook assignment we are making.
+      # OBJECTIVE
+      Retrieve a step-by-step guide to begin with the last part of section 6 (PROBABILITY CALIBRATION AND COST-SENSITIVE CLASSIFICATION): d. Apply cost-sensitive thresholding on the uncalibrated model (determining empirically the optimal threshold) to make predictions on the test set, compute the resulting total cost, and compare the results with the previous calibrated model.
+
+      # INSTRUCTIONS
+      - Retrieve a step-by-step guide (use theory and code in the exact same step).
+      - Use an accurate language and the most precise code possible.
+      - Include the source from where you provide the help (either text or code).
+
+      # WHAT WE ALREADY DID
+      ```{md}
+      ### 6.4 Cost-sensitive thresholding on the uncalibrated model and comparison
+      When a classifier is **not calibrated**, we cannot use the minimum expected cost or the optimal bayes threshold for cost-sensitive classification; instead, we use **Empirical Thresholding / Threshold Tuning**. This method skips probability calibration altogether and uses the uncalibrated model's scores on the calibration set (``X_cal``, ``y_cal``) to perform a grid search over thresholds $\tau \in [0,1]$ and pick the empirical threshold $\tau_\text{emp}$ that minimizes total cost on ``X_cal``. Then, applies $\tau_\text{emp}$ to the uncalibrated test scores.
+      ```
+      ```{python}
+      # Approach 3: Empirical Thresholding (uncalibrated)
+      candidate_thresholds = np.linspace(0.0, 1.0, 1001)
+      best_tau_emp = 0.5
+      best_val_cost = np.inf
+      for tau in candidate_thresholds:
+         y_val_pred = (p_cal_uncal >= tau).astype(int)
+         val_cost, _, _ = compute_total_cost(y_cal, y_val_pred)
+         if val_cost < best_val_cost:
+            best_val_cost = val_cost
+            best_tau_emp = tau
+      y_pred_emp = (p_test_uncal >= best_tau_emp).astype(int)
+      _, avg_cost_emp, _ = compute_total_cost(y_test, y_pred_emp)
+      # I need p_cal_uncal and y_cal
+      ```
+   Output summary:
+      ### Why `p_cal_uncal` and `y_cal` are missing
+      Your pasted code and markdown follow the **single-split** example (`X_train_inner` / `X_cal`), which creates `p_cal_uncal` and `y_cal`. However, Section 6.1 fits `cal_clf` via **5-fold CV (`inner_cv`) on 100% of `(X_train, y_train)`**, so no `X_cal` split exists in your notebook. Using **5-fold CV empirical thresholding (`TunedThresholdClassifierCV`)** fixes both issues and ensures an apples-to-apples comparison on 100% of `X_train`. *(Sources: `6_Probabilistic_Prediction.md`, Slides 51–55 & 62–63 in 📊 [BigData_Intelligence]**
+      
+      ### Step 1: Align your method & markdown to 5-fold CV
+      * **Theory:** Empirical thresholding searches $\tau \in [0, 1]$ on **uncalibrated out-of-fold (OOF) scores** from `inner_cv` to avoid overfitting small calibration splits, finds $\hat{\tau}_{\text{cv}}$, and refits one uncalibrated base model on 100% of `(X_train, y_train)`—leaving only subtle CASH/HPO selection leakage. *(Source: `6_Probabilistic_Prediction.md` Slide 62 & `6_Probabilistic_Prediction.pdf`, "Calibration and Empirical Thresholding with Crossvalidation" in 📊 [BigData_Intelligence]*
+      * **Code / notebook hint:** Replace the `X_cal` wording in your `### 6.4` markdown cell with OOF 5-fold CV threshold tuning via `TunedThresholdClassifierCV` (note that `a1_2.md` currently has `X_train`, `y_train`, `inner_cv` in Sections 2.2–2.3 and `hgb_best` in Section 5.1). *(If you prefer keeping your manual grid-search loop instead, obtain OOF uncalibrated scores via `cross_val_predict(..., cv=inner_cv, method="predict_proba")[:, 1]` on `X_train` and substitute `y_train` for `y_cal`, then evaluate on `p_test_uncal`.)*
+      
+      ### Step 2: Wrap your cost function as a scikit-learn scorer
+      * **Theory:** `TunedThresholdClassifierCV` **maximizes** its `scoring` objective (default: `"balanced_accuracy"`), whereas asymmetric cost must be **minimized**.
+      * **Code hint:** Define a tiny wrapper returning **only the scalar** total (or average) cost from `compute_total_cost` (Section 6.2)—not its 3-tuple—and wrap it with `sklearn.metrics.make_scorer(..., greater_is_better=False)`. *(Source: `TunedThresholdClassifierCV` docs; `compute_total_cost` from `6_Probabilistic_Prediction.md`, Slides 52–53 in 📊 [BigData_Intelligence]*
+      
+      ### Step 3: Fit `TunedThresholdClassifierCV` on `(X_train, y_train)`
+      * **Theory:** Passing `cv=inner_cv` runs the exact same 5 stratified folds used across Sections 3–6.1, pools OOF probabilities to pick $\hat{\tau}_{\text{cv}}$, and refits `clone(hgb_best)` on all of `X_train`. (Source: `6_Probabilistic_Prediction.md`, Slide 62 in 📊 [BigData_Intelligence]
+      * **Code hint:** Import `TunedThresholdClassifierCV` from `sklearn.model_selection` (available since scikit-learn 1.5; your Section 3.1 check verifies your version) and configure:
+         * `estimator=clone(hgb_best)` (from Section 5.1)
+         * `scoring=<your negative cost scorer>`
+         * `thresholds=np.linspace(0.0, 1.0, 1001)` *(keep ascending order to avoid known descending-order interpolation issues)*
+         * `cv=inner_cv`, `refit=True`, `response_method="predict_proba"`, `store_cv_results=True`, `n_jobs=-1`
+      
+      ### Step 4: Predict on `X_test`, compute total cost, and append to your comparison table
+      * **Theory:** Apply the learned $\hat{\tau}_{\text{cv}}$ to the held-out test set to get unbiased test predictions, then compute **Total Cost**, **Average Cost**, **Cost Savings (%)**, **Accuracy**, and positive-class **F1** alongside Section 6.3's models. *(Source: `assignment_1.md`, Section 6.d & General Consideration 4; `6_Probabilistic_Prediction.md`, Slide 63 in 📊 [BigData_Intelligence]*
+      * **Code hint:**
+         * Note your draft snippet discarded total cost (`_, avg_cost_emp, _ = ...`) and wrote `y_test` instead of `y_test_arr`.
+         * Call `y_pred_emp = <tuned_clf>.predict(X_test)` (internally applies `best_threshold_`) and pass `(y_test_arr, y_pred_emp)` to `compute_total_cost(...)` to keep `tot_emp`, `avg_emp`, and `cm_emp`.
+         * Pass this row to your existing `build_cost_row(...)` helper (Section 6.3) using `tot_def` as `baseline_total`, and concatenate it with `results_6c_df`.
+      
+      ### Step 5: Plot test cost vs. threshold and write conclusions
+      * **Theory:** Plotting **Average (or Total) Cost vs. $\tau$** on `X_test` shows how close $\hat{\tau}_{\text{cv}}$ (uncalibrated) and $\tau^*$ (calibrated) land to the true test minimum, and whether calibration beats empirical thresholding. *(Source: `6_Probabilistic_Prediction.md`, Slides 56 & 64 in 📊 [BigData_Intelligence].)*
+      * **Code hint:** Loop over a threshold grid on `p_test_uncal` and `p_test_cal` (both already defined in Section 6.3), plot both cost curves against $\tau$ (e.g., `[0.0, 0.7]`), and draw vertical lines (`ax.axvline`) at `0.50`, `tau_bayes` (`0.0444`), and `.best_threshold_`.
+         * **What to compare in your final markdown:** *(Source: `assignment_1.md`, Section 6.d & "What to hand in"; `6_Probabilistic_Prediction.md`, Slides 57 & 62–64 in 📊 [BigData_Intelligence]*
+         * **Where to find prior numbers in your notebook:** Look at Section 6.3's `results_6c_df` printout—baseline uncalibrated ($\tau=0.50$) `tot_def = 186,439.55` (`avg = 46.13`), calibrated default ($\tau=0.50$) `tot_def_cal = 183,559.78`, and calibrated Bayes ($\tau^* = 0.044$) `tot_bayes = 58,306.56` (`avg = 14.43`).
+         * State the cost gap (`tot_emp - tot_bayes`), compare $\hat{\tau}_{\text{cv}}$ vs. $\tau^*$, note Accuracy/F1 and `(TP, FP, TN, FN)` shifts, mention fit time overhead, and remind the reader of the residual CASH/HPO selection leakage. *(You can also inspect `cv_results_["thresholds"]` vs. `cv_results_["scores"]` to confirm the cost minimum on `X_train` matches the curve on `X_test`.)*
+   
+   Our evaluation / change: (we compared the previous output with our jupyter notebook with AI and asked for what we did ourselves) (every interpretation of what we obtained was made by ourselves)
+      - Choice of average cost as the CV scorer: The AI left total vs. average cost open; I specifically defined avg_misclassification_cost(y_true, y_pred) to return the per-customer average cost so cv_best_avg_cost = float(-tuned_clf.best_score_) can be compared directly on the same scale as the test-set average cost despite differing fold and test sizes.
+      - Reproducibility and output handling: I added random_state=rs to TunedThresholdClassifierCV to stay consistent with the assignment's seed convention (and explicitly coerced test predictions with np.asarray(...).astype(int)). I also extracted and reported cv_best_avg_cost directly from .best_score_ by negating the signed scorer output.
+      - Redesigned comparison table: Instead of simply concatenating a row onto results_6c_df, I built a self-contained 5-row summary table (results_6d_df) that adds a dedicated "Fit Time (s)" column alongside cost, savings, Accuracy, and F1, and added explicit relative-difference (rel_diff_pct) and baseline-savings printouts for both methods.
+      - Expanded diagnostic visualization: Turning the AI's brief parenthetical suggestion (cv_results_) into a core check, I expanded the single proposed test-cost plot into a two-panel figure with a shared y-axis (sharey=True).
+      - Evidence-based conclusions and deployment trade-offs: I interpreted the actual empirical result neutrally instead of assuming calibration would win.
 
 ------------------------------------------------------------------------------
 DRAFT NOTES (to turn into the final statement, delete this block before handing in)
